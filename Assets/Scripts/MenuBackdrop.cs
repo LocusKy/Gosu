@@ -1,0 +1,124 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>Decorative, menu-only geometry. All motion runs on unscaled UI time.</summary>
+[RequireComponent(typeof(RectTransform), typeof(CanvasRenderer))]
+public sealed class MenuBackdrop : MaskableGraphic
+{
+    private static readonly Color Mint = new Color32(127, 255, 212, 255);
+    private static readonly Color Teal = new Color32(38, 173, 165, 255);
+    private static readonly Color Blue = new Color32(86, 113, 197, 255);
+    private const float Tau = Mathf.PI * 2f;
+
+    protected override void Awake()
+    {
+        base.Awake();
+        raycastTarget = false;
+    }
+
+    private void Update()
+    {
+        if (Application.isPlaying)
+            SetVerticesDirty();
+    }
+
+    protected override void OnPopulateMesh(VertexHelper mesh)
+    {
+        mesh.Clear();
+        Rect r = rectTransform.rect;
+        float unit = Mathf.Min(r.width / 1400f, r.height / 1080f);
+        if (unit <= 0f) return;
+
+        Color bottom = new Color32(12, 17, 31, 255);
+        Color top = new Color32(19, 28, 46, 255);
+        mesh.AddVert(new Vector2(r.xMin, r.yMin), bottom, Vector2.zero);
+        mesh.AddVert(new Vector2(r.xMin, r.yMax), top, Vector2.zero);
+        mesh.AddVert(new Vector2(r.xMax, r.yMax), top, Vector2.zero);
+        mesh.AddVert(new Vector2(r.xMax, r.yMin), bottom, Vector2.zero);
+        mesh.AddTriangle(0, 1, 2);
+        mesh.AddTriangle(0, 2, 3);
+
+        float time = Time.unscaledTime;
+        Vector2 left = r.min + new Vector2(102, 235) * unit;
+        Vector2 right = r.max - new Vector2(118, 212) * unit;
+        Glow(mesh, left, 775 * unit, Blue, .21f);
+        Glow(mesh, right, 815 * unit, Teal, .18f);
+        Glow(mesh, r.center, 530 * unit, Teal, .055f);
+        Target(mesh, left, 288 * unit, unit, time, Blue);
+        Target(mesh, right, 245 * unit, unit, time + 2.4f, Teal);
+
+        // Deterministic placements keep menu decoration independent of gameplay RNG.
+        for (int i = 1; i <= 36; i++)
+        {
+            float inset = Mathf.Repeat(i * .618034f, 1f) * .32f;
+            float x = i % 2 == 0 ? inset : 1f - inset;
+            float y = Mathf.Repeat(i * .367f, 1f);
+            float phase = time * .65f + i * 2.7f;
+            Vector2 point = r.min + new Vector2(x * r.width, y * r.height);
+            point.y += Mathf.Sin(phase * .5f) * 9 * unit;
+            float opacity = .34f + .18f * Mathf.Cos(phase);
+            float size = (i % 5 == 0 ? 5 : 2) * unit;
+            Glow(mesh, point, size * 3, Mint, opacity * .24f, 8);
+            Glow(mesh, point, size, Mint, opacity, 8);
+        }
+    }
+
+    private static void Target(VertexHelper mesh, Vector2 center, float radius,
+        float unit, float time, Color accent)
+    {
+        float pulse = Mathf.Repeat(time / 5f, 1f);
+        float strength = Mathf.Sin(pulse * Mathf.PI);
+        Ring(mesh, center, radius * (1.62f - pulse * .62f), unit, .17f * strength);
+        Ring(mesh, center, radius, unit, .24f);
+        Ring(mesh, center, radius * .94f, unit, .085f);
+        Ring(mesh, center, radius * .55f, unit, .065f);
+
+        float angle = time * .105f;
+        Vector2 dot = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+        Glow(mesh, dot, unit * 34, accent, .5f);
+        Glow(mesh, dot, unit * 8, Mint, .9f);
+    }
+
+    private static void Glow(VertexHelper mesh, Vector2 center, float radius,
+        Color tint, float opacity, int segments = 48)
+    {
+        int start = mesh.currentVertCount;
+        tint.a = opacity;
+        mesh.AddVert(center, tint, Vector2.zero);
+        tint.a = 0;
+        for (int i = 0; i < segments; i++)
+        {
+            float a = i * Tau / segments;
+            mesh.AddVert(center + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius,
+                tint, Vector2.zero);
+        }
+        for (int i = 0; i < segments; i++)
+            mesh.AddTriangle(start, start + 1 + (i + 1) % segments, start + 1 + i);
+    }
+
+    private static void Ring(VertexHelper mesh, Vector2 center, float radius,
+        float unit, float opacity)
+    {
+        const int segments = 160;
+        Color clear = Mint;
+        clear.a = 0;
+        Color line = Mint;
+        line.a = opacity;
+        for (int i = 0; i <= segments; i++)
+        {
+            float a = i * Tau / segments;
+            Vector2 direction = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+            Vector2 p = center + direction * radius;
+            Vector2 feather = direction * (2f * unit);
+            int n = mesh.currentVertCount;
+            mesh.AddVert(p - feather, clear, Vector2.zero);
+            mesh.AddVert(p, line, Vector2.zero);
+            mesh.AddVert(p + feather, clear, Vector2.zero);
+            if (i == 0) continue;
+            mesh.AddTriangle(n - 3, n, n - 2);
+            mesh.AddTriangle(n - 2, n, n + 1);
+            mesh.AddTriangle(n - 2, n + 1, n - 1);
+            mesh.AddTriangle(n - 1, n + 1, n + 2);
+        }
+    }
+}

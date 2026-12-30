@@ -177,6 +177,22 @@ Debug.Log("Selected BPM: " + selectedBPM.ToString("F2"));
 
     void  Awake()
     {
+        // Keep the scene's defaults when starting gameplay directly in the editor.
+        var selected = SongCatalog.ConsumeSelection();
+        if (selected && songManager && songManager.audioSource)
+        {
+            // Some clips have preload disabled. Load before GetData and DSP scheduling.
+            if (selected.loadState == AudioDataLoadState.Loaded || selected.LoadAudioData())
+            {
+                audioClip = selected;
+                songManager.audioSource.clip = selected;
+            }
+            else
+            {
+                Debug.LogError("Could not load " + selected.name + ". Using the scene track.");
+            }
+        }
+
         if (audioClip == null)
         {
             Debug.LogError("No audio clip assigned!");

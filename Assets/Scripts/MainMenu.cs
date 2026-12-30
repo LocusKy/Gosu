@@ -1,0 +1,304 @@
+using System.Collections;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+public class MainMenu : MonoBehaviour
+{
+    static readonly Color32 Mint = new Color32(127, 255, 212, 255);
+    static readonly Color32 Navy = new Color32(16, 21, 34, 255);
+    CanvasGroup group;
+    RectTransform content;
+    RectTransform[] bars;
+    bool leaving;
+    MainMenu controller;
+    Button homePlay;
+    TMP_FontAsset headingFont, bodyFont;
+    SongCatalog catalog;
+    CanvasGroup browser;
+    AudioSource preview;
+    Coroutine previewLoop;
+
+    // Keep the existing authored scene usable without requiring a scene migration.
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void Register()
+    {
+        SceneManager.sceneLoaded -= OnLoaded;
+        SceneManager.sceneLoaded += OnLoaded;
+    }
+
+    static void OnLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (scene.path != "Assets/Scenes/MainMenu.unity") return;
+        foreach (var root in scene.GetRootGameObjects())
+        {
+            if (!root.TryGetComponent<Canvas>(out var canvas)) continue;
+            var play = canvas.transform.Find("PlayButton")?.GetComponent<Button>();
+            var title = canvas.transform.Find("GameTitle")?.GetComponent<TextMeshProUGUI>();
+            var background = canvas.transform.Find("Background");
+            if (!play || !title || !background) continue;
+            var menu = root.GetComponent<MainMenu>() ?? root.AddComponent<MainMenu>();
+            if (!menu.group) menu.Build(canvas, background, title, play);
+            return;
+        }
+    }
+
+    static RectTransform Rect(string name, Transform parent, float width, float height, float y)
+    {
+        // Graphics can access their renderer immediately in OnEnable.
+        var rect = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer))
+            .GetComponent<RectTransform>();
+        rect.gameObject.layer = parent.gameObject.layer;
+        rect.SetParent(parent, false);
+        rect.sizeDelta = new Vector2(width, height);
+        rect.anchoredPosition = Vector2.up * y;
+        return rect;
+    }
+
+    void Build(Canvas canvas, Transform background, TextMeshProUGUI title, Button play)
+    {
+        var art = Rect("Orbit field", background, 0, 0, 0);
+        art.anchorMin = Vector2.zero;
+        art.anchorMax = Vector2.one;
+        art.gameObject.AddComponent<MenuBackdrop>().raycastTarget = false;
+
+        content = Rect("Menu", canvas.transform, 800, 700, 0);
+        group = content.gameObject.AddComponent<CanvasGroup>();
+        group.alpha = 0;
+        title.transform.SetParent(content, false);
+        title.rectTransform.anchoredPosition = Vector2.up * 139;
+        title.rectTransform.sizeDelta = new Vector2(800, 260);
+        title.alignment = TextAlignmentOptions.Center;
+        title.fontSize = 206;
+        title.characterSpacing = -3;
+        title.color = Mint;
+        title.raycastTarget = false;
+        var depth = Instantiate(title, content);
+        depth.name = "Wordmark depth";
+        depth.transform.SetAsFirstSibling();
+        depth.rectTransform.anchoredPosition += Vector2.down * 8;
+        depth.color = new Color32(32, 113, 109, 255);
+
+        bars = new RectTransform[9];
+        for (int i = 0; i < bars.Length; i++)
+        {
+            var bar = Rect("Pulse", content, 7, 42, 291);
+            bar.anchoredPosition += Vector2.right * ((i - 4) * 15);
+            var image = bar.gameObject.AddComponent<Image>();
+            image.color = Mint;
+            image.raycastTarget = false;
+            bars[i] = bar;
+        }
+
+        play.transform.SetParent(content, false);
+        var label = play.GetComponentInChildren<TextMeshProUGUI>();
+        homePlay = play;
+        headingFont = title.font;
+        bodyFont = label.font;
+        Style(play, label, true);
+        // A designer may already have connected Play in the open scene.
+        bool connected = false;
+        for (int i = 0; i < play.onClick.GetPersistentEventCount(); i++)
+        {
+            if (play.onClick.GetPersistentTarget(i) is MainMenu target &&
+                play.onClick.GetPersistentMethodName(i) == nameof(PlayGame) &&
+                play.onClick.GetPersistentListenerState(i) != UnityEngine.Events.UnityEventCallState.Off)
+            {
+                target.controller = this;
+                connected = true;
+            }
+        }
+        if (!connected) play.onClick.AddListener(PlayGame);
+
+        var quitRect = Rect("Quit", content, 0, 0, 0);
+        var quitImage = quitRect.gameObject.AddComponent<Image>();
+        var quit = quitRect.gameObject.AddComponent<Button>();
+        quit.targetGraphic = quitImage;
+        var quitLabel = Instantiate(label, quitRect);
+        quitLabel.text = "Quit";
+        Style(quit, quitLabel, false);
+        quit.onClick.AddListener(Quit);
+
+        var events = EventSystem.current;
+        if (events)
+        {
+            events.firstSelectedGameObject = play.gameObject;
+            events.SetSelectedGameObject(play.gameObject);
+            if (events.TryGetComponent<InputSystemUIInputModule>(out var input))
+                input.deselectOnBackgroundClick = false;
+        }
+        StartCoroutine(Fade(group, false));
+    }
+
+    static void Style(Button button, TextMeshProUGUI label, bool primary)
+    {
+        var rect = (RectTransform)button.transform;
+        rect.sizeDelta = new Vector2(390, primary ? 98 : 78);
+        rect.anchoredPosition = Vector2.down * (primary ? 86 : 205);
+        button.transition = Selectable.Transition.None;
+        button.image.sprite = null;
+        button.image.color = Color.clear;
+        button.image.raycastTarget = false;
+        label.fontSize = primary ? 42 : 31;
+        label.color = primary ? Navy : new Color32(211, 227, 240, 255);
+        label.alignment = TextAlignmentOptions.Center;
+        label.raycastTarget = false;
+        var face = Rect("Surface", rect, rect.sizeDelta.x, rect.sizeDelta.y, 0);
+        face.SetAsFirstSibling();
+        face.gameObject.AddComponent<MenuSurface>().Init(primary);
+        button.gameObject.AddComponent<MenuFeedback>();
+    }
+
+    void Update()
+    {
+        if (!content) return;
+        var size = ((RectTransform)content.parent).rect.size;
+        content.localScale = Vector3.one * Mathf.Min(1f, Mathf.Min(size.x / 800, size.y / 760));
+        for (int i = 0; i < bars.Length; i++)
+        {
+            float envelope = 1 - Mathf.Abs(i - 4) / 5f;
+            float wave = Mathf.Sin(Time.unscaledTime * 4 + i * 1.4f);
+            bars[i].localScale = new Vector3(1, .2f + envelope * (.72f + wave * .42f), 1);
+        }
+    }
+
+    static IEnumerator Fade(CanvasGroup panel, bool exit)
+    {
+        var rect = (RectTransform)panel.transform;
+        float start = panel.alpha;
+        for (float t = 0; t < 1; t += Time.unscaledDeltaTime / (exit ? .18f : .45f))
+        {
+            panel.alpha = Mathf.Lerp(start, exit ? 0 : 1, 1 - Mathf.Pow(1 - t, 3));
+            rect.anchoredPosition = Vector2.down * (32 * (1 - panel.alpha));
+            yield return null;
+        }
+        panel.alpha = exit ? 0 : 1;
+        rect.anchoredPosition = Vector2.zero;
+    }
+
+    public void PlayGame()
+    {
+        var menu = controller ? controller : this;
+        if (!menu.group || menu.leaving || menu.browser) return;
+        menu.catalog = SongCatalog.Load();
+        if (!menu.catalog || menu.catalog.tracks == null || menu.catalog.tracks.Length == 0)
+        {
+            Debug.LogError("Missing or empty Resources/SongCatalog.");
+            return;
+        }
+        menu.StopAllCoroutines();
+        menu.StartCoroutine(menu.OpenBrowser());
+    }
+
+    IEnumerator OpenBrowser()
+    {
+        leaving = true;
+        group.interactable = false;
+        yield return Fade(group, true);
+        content.gameObject.SetActive(false);
+        var root = Rect("Song Selection", transform, 0, 0, 0);
+        root.anchorMin = Vector2.zero;
+        root.anchorMax = Vector2.one;
+        browser = root.gameObject.AddComponent<CanvasGroup>();
+        browser.alpha = 0;
+        preview = root.gameObject.AddComponent<AudioSource>();
+        preview.playOnAwake = false;
+        preview.spatialBlend = 0;
+        preview.volume = 0;
+        leaving = false;
+        root.gameObject.AddComponent<SongBrowser>().Build(headingFont, bodyFont, catalog,
+            () => CloseBrowser(-1), CloseBrowser, Preview);
+        yield return Fade(browser, false);
+    }
+
+    void Preview(int index)
+    {
+        if (leaving) return;
+        if (previewLoop != null) StopCoroutine(previewLoop);
+        previewLoop = StartCoroutine(PlayExcerpt(catalog.tracks[index].clip));
+    }
+
+    IEnumerator PlayExcerpt(AudioClip clip)
+    {
+        // Keep auditioning isolated from the gameplay clock and source.
+        while (preview.volume > 0)
+        {
+            preview.volume = Mathf.MoveTowards(preview.volume, 0, Time.unscaledDeltaTime * 4);
+            yield return null;
+        }
+        preview.Stop();
+        if (!clip || (clip.loadState != AudioDataLoadState.Loaded && !clip.LoadAudioData()))
+        {
+            Debug.LogError("Unable to load the selected preview.");
+            yield break;
+        }
+        preview.clip = clip;
+        float offset = Mathf.Min(30f, clip.length * .22f);
+        float duration = Mathf.Min(18f, clip.length - offset);
+        while (true)
+        {
+            preview.time = offset;
+            preview.Play();
+            for (float t = 0; t < duration; t += Time.unscaledDeltaTime)
+            {
+                preview.volume = .35f * Mathf.Clamp01(Mathf.Min(t / .25f, (duration - t) / .55f));
+                yield return null;
+            }
+            preview.volume = 0;
+            preview.Stop();
+            yield return null;
+        }
+    }
+
+    void CloseBrowser(int index)
+    {
+        if (leaving || !browser) return;
+        if (index >= 0 && !Application.CanStreamedLevelBeLoaded("gosu"))
+        {
+            Debug.LogError("Enable Assets/Scenes/gosu.unity in the active Build Profile.");
+            return;
+        }
+        leaving = true;
+        browser.interactable = false;
+        StopAllCoroutines();
+        previewLoop = null;
+        StartCoroutine(LeaveBrowser(index));
+    }
+
+    IEnumerator LeaveBrowser(int index)
+    {
+        StartCoroutine(Fade(browser, true));
+        float volume = preview.volume;
+        while (browser.alpha > 0)
+        {
+            preview.volume = volume * browser.alpha;
+            yield return null;
+        }
+        preview.Stop();
+        Destroy(browser.gameObject);
+        if (index >= 0)
+        {
+            catalog.SelectForGameplay(index);
+            SceneManager.LoadSceneAsync("gosu");
+            yield break;
+        }
+        content.gameObject.SetActive(true);
+        group.interactable = true;
+        EventSystem.current?.SetSelectedGameObject(homePlay.gameObject);
+        leaving = false;
+        yield return Fade(group, false);
+    }
+
+    void Quit()
+    {
+        if (leaving) return;
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
+    }
+}

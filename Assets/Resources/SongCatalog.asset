@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 104715abbce742cfa270e03e8c35bf50, type: 3}
+  m_Name: SongCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::SongCatalog
+  tracks:
+  - title: Broken Vessel
+    artist: Hollow Knight OST
+    clip: {fileID: 8300000, guid: ce1cedead1d72b0468320a951f546a24, type: 3}
+  - title: Ripples of Past Reverie
+    artist: HOYO-MiX  /  Instrumental
+    clip: {fileID: 8300000, guid: 0db66fbcaaf87d84d9a5fcc30f1155f2, type: 3}
+  - title: Basic Beat (120 BPM)
+    artist: Ogui-Studios
+    clip: {fileID: 8300000, guid: 3e1045829990f4a419de7d8156a2ba17, type: 3}
