@@ -24,6 +24,7 @@ public class SongManager : MonoBehaviour
         songStartDSPTime = AudioSettings.dspTime + 1.0;
 
         audioSource.PlayScheduled(songStartDSPTime);
+        StartCoroutine(ResultsFlow.WaitForFinish(this));
     }
 
     void Update()

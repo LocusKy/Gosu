@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 104715abbce742cfa270e03e8c35bf50, type: 3}
   m_Name: SongCatalog
   m_EditorClassIdentifier: Assembly-CSharp::SongCatalog
+  resultsHeading: {fileID: 11400000, guid: bf784421d7dfa5c4a89bb69201a5f9ac, type: 2}
   tracks:
   - title: Broken Vessel
     artist: Hollow Knight OST

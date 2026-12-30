@@ -21,11 +21,19 @@ public class MainMenu : MonoBehaviour
     CanvasGroup browser;
     AudioSource preview;
     Coroutine previewLoop;
+    static int returnTrack = -1;
+
+    public static void ReturnToLibrary(int track)
+    {
+        returnTrack = track;
+        SceneManager.LoadSceneAsync("MainMenu");
+    }
 
     // Keep the existing authored scene usable without requiring a scene migration.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Register()
     {
+        returnTrack = -1;
         SceneManager.sceneLoaded -= OnLoaded;
         SceneManager.sceneLoaded += OnLoaded;
     }
@@ -130,7 +138,15 @@ public class MainMenu : MonoBehaviour
             if (events.TryGetComponent<InputSystemUIInputModule>(out var input))
                 input.deselectOnBackgroundClick = false;
         }
-        StartCoroutine(Fade(group, false));
+        if (returnTrack < 0)
+            StartCoroutine(Fade(group, false));
+        else
+        {
+            int index = returnTrack;
+            returnTrack = -1;
+            catalog = SongCatalog.Load();
+            StartCoroutine(OpenBrowser(index));
+        }
     }
 
     static void Style(Button button, TextMeshProUGUI label, bool primary)
@@ -165,13 +181,15 @@ public class MainMenu : MonoBehaviour
         }
     }
 
-    static IEnumerator Fade(CanvasGroup panel, bool exit)
+    static IEnumerator Fade(CanvasGroup panel, bool exit, AudioSource fadingAudio = null)
     {
         var rect = (RectTransform)panel.transform;
         float start = panel.alpha;
+        float volume = fadingAudio ? fadingAudio.volume : 0;
         for (float t = 0; t < 1; t += Time.unscaledDeltaTime / (exit ? .18f : .45f))
         {
             panel.alpha = Mathf.Lerp(start, exit ? 0 : 1, 1 - Mathf.Pow(1 - t, 3));
+            if (fadingAudio) fadingAudio.volume = volume * (1 - t);
             rect.anchoredPosition = Vector2.down * (32 * (1 - panel.alpha));
             yield return null;
         }
@@ -193,11 +211,11 @@ public class MainMenu : MonoBehaviour
         menu.StartCoroutine(menu.OpenBrowser());
     }
 
-    IEnumerator OpenBrowser()
+    IEnumerator OpenBrowser(int initialTrack = 0)
     {
         leaving = true;
         group.interactable = false;
-        yield return Fade(group, true);
+        if (group.alpha > 0) yield return Fade(group, true);
         content.gameObject.SetActive(false);
         var root = Rect("Song Selection", transform, 0, 0, 0);
         root.anchorMin = Vector2.zero;
@@ -210,7 +228,7 @@ public class MainMenu : MonoBehaviour
         preview.volume = 0;
         leaving = false;
         root.gameObject.AddComponent<SongBrowser>().Build(headingFont, bodyFont, catalog,
-            () => CloseBrowser(-1), CloseBrowser, Preview);
+            () => CloseBrowser(-1), CloseBrowser, Preview, initialTrack);
         yield return Fade(browser, false);
     }
 
@@ -270,13 +288,9 @@ public class MainMenu : MonoBehaviour
 
     IEnumerator LeaveBrowser(int index)
     {
-        StartCoroutine(Fade(browser, true));
-        float volume = preview.volume;
-        while (browser.alpha > 0)
-        {
-            preview.volume = volume * browser.alpha;
-            yield return null;
-        }
+        // Alpha can round to zero before the fade's final frame. Finish it
+        // before destroying the panel so no coroutine writes to a dead group.
+        yield return Fade(browser, true, preview);
         preview.Stop();
         Destroy(browser.gameObject);
         if (index >= 0)

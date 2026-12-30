@@ -11,6 +11,7 @@ public sealed class SongCatalog : ScriptableObject
     }
 
     public Track[] tracks;
+    public TMPro.TMP_FontAsset resultsHeading;
     static AudioClip pending;
 
     public static SongCatalog Load() => Resources.Load<SongCatalog>("SongCatalog");
@@ -22,6 +23,8 @@ public sealed class SongCatalog : ScriptableObject
     {
         pending = tracks[index].clip;
     }
+
+    internal static void Retry(AudioClip clip) => pending = clip;
 
     internal static AudioClip ConsumeSelection()
     {

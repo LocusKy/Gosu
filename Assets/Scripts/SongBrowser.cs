@@ -70,7 +70,7 @@ public sealed class SongBrowser : MonoBehaviour
     }
 
     public void Build(TMP_FontAsset heading, TMP_FontAsset body, SongCatalog catalog,
-        System.Action back, System.Action<int> play, System.Action<int> preview)
+        System.Action back, System.Action<int> play, System.Action<int> preview, int initialTrack = 0)
     {
         font = body;
         library = catalog;
@@ -114,7 +114,7 @@ public sealed class SongBrowser : MonoBehaviour
         var launch = Control("Play", 290, -282, 350, 86, true, () => startSong(current));
         Text(launch.transform, "Play", 0, 0, 240, 40, Navy);
         Text(layout, "Up / Down    Select         Enter    Play         Esc    Back", 0, -389, 1100, 22, Muted);
-        Select(0);
+        Select(Mathf.Clamp(initialTrack, 0, rows.Length - 1));
     }
 
     void OnEnable() => opened = Time.frameCount;
