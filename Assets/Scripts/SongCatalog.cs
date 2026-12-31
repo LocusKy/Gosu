@@ -19,6 +19,7 @@ public sealed class SongCatalog : ScriptableObject
     }
 
     public Track[] tracks;
+    public Track[] importDefaults;
     public TMPro.TMP_FontAsset resultsHeading;
     static AudioClip pending;
     public static Difficulty Level { get; set; } = Difficulty.Normal;

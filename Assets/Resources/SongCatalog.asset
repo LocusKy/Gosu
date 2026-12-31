@@ -51,3 +51,8 @@ MonoBehaviour:
     artist: Sangatsu no Phantasia
     clip: {fileID: 8300000, guid: 34161ea7b0f4e07478c968884881a1d2, type: 3}
     artwork: {fileID: 2800000, guid: 2cf4cfd5ff4748bfa6bbdf66d53ff53c, type: 3}
+  importDefaults:
+  - fingerprint: 89516b16660b9a1556cbceb5812345f892a213ce4ec097143c0c1d85f4d3d3b8
+    title: Remember me
+    artist: Lesle Parrish
+    artwork: {fileID: 2800000, guid: df1db17608de4012a457aafb09031a6a, type: 3}

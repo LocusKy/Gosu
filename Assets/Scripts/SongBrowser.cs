@@ -302,7 +302,7 @@ public sealed partial class SongBrowser : MonoBehaviour
             row.transform.SetParent(scroll.content,false);
             row.rectTransform.anchorMin = row.rectTransform.anchorMax = new Vector2(.5f,1);
             var sleeve = Box(row.transform,"Thumbnail",-293,0,92,76);
-            if (track.local != null)
+            if (!track.artwork)
                 Text(sleeve,"LOCAL",0,0,85,18,Lilac);
             else Box(sleeve,"Cover",0,0,0,0).gameObject.AddComponent<SongArtwork>().Show(track);
             Text(row.transform,track.title,20,15,469,32,Color.white,true,heading);

@@ -33,10 +33,20 @@ internal static class LocalSongs
         _ => AudioType.UNKNOWN
     };
 
-    static SongCatalog.Track Track(Info info) => new SongCatalog.Track {
-        id = "local-" + info.hash, fingerprint = info.hash, local = info,
-        title = info.title, artist = info.artist
-    };
+    static SongCatalog.Track Track(Info info, SongCatalog library)
+    {
+        var entry = library.importDefaults == null ? null :
+            Array.Find(library.importDefaults, t => t.fingerprint == info.hash);
+        if (entry != null && (info.pending != null || info.artist == "Unknown artist"))
+        {
+            info.artist = entry.artist;
+            if (info.pending != null) info.title = entry.title;
+        }
+        return new SongCatalog.Track {
+            id = "local-" + info.hash, fingerprint = info.hash, local = info,
+            title = info.title, artist = info.artist, artwork = entry?.artwork
+        };
+    }
 
     internal static void Restore(SongCatalog library)
     {
@@ -52,7 +62,7 @@ internal static class LocalSongs
                     if (item?.hash == null || item.hash.Length != 64 || !Array.TrueForAll(item.hash.ToCharArray(), Uri.IsHexDigit)
                         || Path.GetFileNameWithoutExtension(path) != item.hash || Format(item.extension) == AudioType.UNKNOWN
                         || string.IsNullOrWhiteSpace(item.title) || !File.Exists(item.Audio)) continue;
-                    tracks.Add(Track(item));
+                    tracks.Add(Track(item, library));
                 }
                 catch (Exception e) { Debug.LogWarning("Skipping unreadable song record: " + e.Message); }
             }
@@ -94,7 +104,7 @@ internal static class LocalSongs
             File.Delete(info.pending);
             throw;
         }
-        return Track(info);
+        return Track(info, library);
     }
 
     internal static IEnumerator Decode(SongCatalog.Track track, Action<string> done)
