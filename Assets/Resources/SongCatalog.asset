@@ -15,32 +15,38 @@ MonoBehaviour:
   resultsHeading: {fileID: 11400000, guid: bf784421d7dfa5c4a89bb69201a5f9ac, type: 2}
   tracks:
   - id: ce1cedead1d72b0468320a951f546a24
+    fingerprint: ea0374fe3e183fb9f2fbd7acd3adb807d44675fb166b8b922e3243ff4fa419d9
     title: Broken Vessel
     artist: Hollow Knight OST
     clip: {fileID: 8300000, guid: ce1cedead1d72b0468320a951f546a24, type: 3}
     artwork: {fileID: 2800000, guid: 46eac2c5a79844f8a3f5cb25db24d2ca, type: 3}
   - id: 6025135588d09c64481441d161b5c3e2
+    fingerprint: 488eb03df5f2c60340cb8fdd22b885845dc705c37c9c7608b1095b3638026447
     title: Ripples of Past Reverie
     artist: HOYO-MiX  /  English vocals
     clip: {fileID: 8300000, guid: 6025135588d09c64481441d161b5c3e2, type: 3}
     artwork: {fileID: 2800000, guid: 873e9658e7054d3cb713f2785e5a448f, type: 3}
   - id: a0a6032a91692db469dbc11af339de6e
+    fingerprint: 19dc4ef2cb72dcee9f169c757714082fef66c898ae0b7e3344dafaab549ad1ff
     title: Closer
     artist: Ne-Yo
     clip: {fileID: 8300000, guid: a0a6032a91692db469dbc11af339de6e, type: 3}
     artwork: {fileID: 2800000, guid: af8150c1e5754cfcb790b9b82a01030b, type: 3}
   - id: d625425e9214e3d4a84a432de5eda4e4
+    fingerprint: c39943c3f25c64d09ea2d86568d0b5d1b1076ef6ee0d5c7e10f7bb93bbcf53c1
     title: Love Options
     artist: BESTie
     clip: {fileID: 8300000, guid: d625425e9214e3d4a84a432de5eda4e4, type: 3}
     bpmOverride: 123
     artwork: {fileID: 2800000, guid: ef9cf7a83cda4ccb87bb3bcae88e3e63, type: 3}
   - id: 7f3ea16fd9d334343a466a4327ec21ba
+    fingerprint: c8e0a309aba5b11aa449977e666e64be56a2dbc0c7ddcdba1efa705f0b9e1fc1
     title: Seiza ni Naretara
     artist: Kessoku Band
     clip: {fileID: 8300000, guid: 7f3ea16fd9d334343a466a4327ec21ba, type: 3}
     artwork: {fileID: 2800000, guid: a2b30d31888749b3a0bbf680cbcc38af, type: 3}
   - id: 34161ea7b0f4e07478c968884881a1d2
+    fingerprint: 6df47da59f26623c1a4f7535688e99b11754d61c1663ce73f2fda6071a2706b9
     title: Amanojaku Hero
     artist: Sangatsu no Phantasia
     clip: {fileID: 8300000, guid: 34161ea7b0f4e07478c968884881a1d2, type: 3}

@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-public sealed class SongBrowser : MonoBehaviour
+public sealed partial class SongBrowser : MonoBehaviour
 {
     static readonly Color32 Lilac = GosuPalette.Lilac;
     static readonly Color32 Ink = GosuPalette.Ink;
@@ -227,7 +227,11 @@ public sealed class SongBrowser : MonoBehaviour
 
     void Step(int delta) => Select(order[(System.Array.IndexOf(order,current)+delta+order.Length)%order.Length]);
 
-    int Seconds(int i) => library.tracks[i].clip ? Mathf.RoundToInt(library.tracks[i].clip.length) : 0;
+    int Seconds(int i)
+    {
+        var track = library.tracks[i];
+        return Mathf.RoundToInt(track.clip ? track.clip.length : track.local?.seconds ?? 0);
+    }
     string Length(int i) => $"{Seconds(i)/60}:{Seconds(i)%60:00}";
 
     public void Build(TMP_FontAsset heading, TMP_FontAsset body, SongCatalog catalog,
@@ -286,6 +290,7 @@ public sealed class SongBrowser : MonoBehaviour
         Page(0);
         var stats = Control("Player stats",-151,-224,165,52,false,OpenStats);
         Text(stats.transform,"Player stats",0,0,148,21,Lilac);
+        BuildImportControls();
         rows = new MenuSurface[catalog.tracks.Length];
         order = new int[rows.Length];
         BuildScroll();
@@ -297,7 +302,9 @@ public sealed class SongBrowser : MonoBehaviour
             row.transform.SetParent(scroll.content,false);
             row.rectTransform.anchorMin = row.rectTransform.anchorMax = new Vector2(.5f,1);
             var sleeve = Box(row.transform,"Thumbnail",-293,0,92,76);
-            Box(sleeve,"Cover",0,0,0,0).gameObject.AddComponent<SongArtwork>().Show(track);
+            if (track.local != null)
+                Text(sleeve,"LOCAL",0,0,85,18,Lilac);
+            else Box(sleeve,"Cover",0,0,0,0).gameObject.AddComponent<SongArtwork>().Show(track);
             Text(row.transform,track.title,20,15,469,32,Color.white,true,heading);
             Text(row.transform,track.artist,20,-19,469,21,Muted,true);
             Text(row.transform,Length(i),306,0,95,25,Muted);
@@ -311,7 +318,7 @@ public sealed class SongBrowser : MonoBehaviour
             Text(tab.transform, tab.name, 0, 0, 125, 25, Color.white);
         }
         SetLevel((int)SongCatalog.Level);
-        var launch = Control("Play", 568, -348, 348, 86, true, () => startSong(current));
+        var launch = Control("Play", 568, -348, 348, 86, true, Launch);
         Text(launch.transform, "Play", 0, 0, 210, 37, Ink);
         Text(layout, "Up / Down   Song      Left / Right   Difficulty", -403, -429, 700, 19, Muted, true);
         Text(layout, "Enter   Play      Esc   Back", 570, -429, 380, 19, Muted);
@@ -351,7 +358,7 @@ public sealed class SongBrowser : MonoBehaviour
                 t.color = selected ? Ink : t.fontSizeMax > 28 ? Color.white : Muted;
         }
         age = 0;
-        listen(index);
+        Audition(index);
     }
 
     void Update()
@@ -359,6 +366,11 @@ public sealed class SongBrowser : MonoBehaviour
         if (!layout || statsOpen) return;
         var size = ((RectTransform)transform).rect.size;
         layout.localScale = Vector3.one * Mathf.Min(size.x / 1620, size.y / 960);
+        if (dialog)
+        {
+            if (!busy && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Dismiss();
+            return;
+        }
         age = GosuSettings.Current.reduced ? 1 : age + Time.unscaledDeltaTime;
         if (!GosuSettings.Current.reduced && source) source.GetSpectrumData(spectrum,0,FFTWindow.Hanning);
         for(int i=0;i<bars.Length;i++)
@@ -377,6 +389,6 @@ public sealed class SongBrowser : MonoBehaviour
         else if (key.rightArrowKey.wasPressedThisFrame) SetLevel(((int)SongCatalog.Level + 1) % 3);
         else if (key.upArrowKey.wasPressedThisFrame) Step(-1);
         else if (key.downArrowKey.wasPressedThisFrame) Step(1);
-        else if (key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame) startSong(current);
+        else if (key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame) Launch();
     }
 }

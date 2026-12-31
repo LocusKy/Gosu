@@ -13,6 +13,8 @@ public class SongManager : MonoBehaviour
     public float bpm = 120f;
     public float beatOffset = 0.13f;
     public float approachTime = 0.8f;
+    public float Approach => approachTime * Mathf.Lerp(1.07f, .93f, Mathf.InverseLerp(90, 190, bpm));
+    internal readonly System.Collections.Generic.List<Vector2> Orbits = new();
 
     public double songStartDSPTime;
 

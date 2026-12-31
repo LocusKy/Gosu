@@ -51,6 +51,7 @@ public sealed class SongArtwork : RawImage
     {
         raycastTarget = false;
         texture = track.artwork;
+        enabled = texture != null;
         if (!texture || backdrop) return;
         float aspect = (float)texture.width / texture.height;
         var bounds = rectTransform.parent.GetComponent<RectTransform>().rect;

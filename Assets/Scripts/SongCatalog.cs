@@ -7,6 +7,9 @@ public sealed class SongCatalog : ScriptableObject
     {
         [Tooltip("Stable progress key. Keep unchanged when editing metadata.")]
         public string id;
+        [HideInInspector] public string fingerprint;
+        [System.NonSerialized] internal LocalSongs.Info local;
+        [System.NonSerialized] internal LocalSongs.Grid grid;
         public string title;
         public string artist;
         public AudioClip clip;
@@ -20,11 +23,21 @@ public sealed class SongCatalog : ScriptableObject
     static AudioClip pending;
     public static Difficulty Level { get; set; } = Difficulty.Normal;
 
-    public static SongCatalog Load() => Resources.Load<SongCatalog>("SongCatalog");
+    static SongCatalog runtime;
+
+    public static SongCatalog Load()
+    {
+        if (runtime) return runtime;
+        runtime = Instantiate(Resources.Load<SongCatalog>("SongCatalog"));
+        runtime.hideFlags = HideFlags.DontUnloadUnusedAsset;
+        LocalSongs.Restore(runtime);
+        return runtime;
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ClearPending()
     {
+        runtime = null;
         pending = null;
         Level = Difficulty.Normal;
     }

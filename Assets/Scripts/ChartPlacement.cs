@@ -16,7 +16,8 @@ internal static class ChartPlacement
         {
             var n = notes[j];
             if (n.time + n.ReservedTime + Note.LateWindow < spawn) break;
-            const float gap = 1.55f * 1.55f;
+            bool adjacent = notes[i].stream && notes[i].part > 0 && j == i-1;
+            float gap = adjacent ? 1.12f * 1.12f : 1.55f * 1.55f;
             // Both segments are at most 1.8 units long, so crossing also fails clearance.
             if (Distance(n.head, n.tail, a) < gap || Distance(n.head, n.tail, b) < gap ||
                 Distance(a, b, n.head) < gap || Distance(a, b, n.tail) < gap) return false;
@@ -25,7 +26,7 @@ internal static class ChartPlacement
     }
 
     // Only commit a complete route. The original grid remains a safe fallback.
-    internal static void Apply(List<SongChart.Item> chart, int seed, Difficulty level, float approach)
+    internal static bool Apply(List<SongChart.Item> chart, int seed, Difficulty level, float approach)
     {
         var notes = chart.ToArray();
         // Reserve the return leg before routing so the next jump starts back at the head.
@@ -88,6 +89,31 @@ internal static class ChartPlacement
                 }
                 float spawn = n.time - approach;
                 if (!Clear(notes, i, n.head, n.head, spawn)) continue;
+                if (n.group > 0)
+                {
+                    // Fit the whole figure before committing the entry. Streams
+                    // trace a shallow arc. A 144 degree turn traces a pentagram.
+                    float stride = n.stream ? 1.45f - .14f * (int)level : 2.64f + .18f * (int)level;
+                    n.tail = n.head;
+                    notes[i] = n;
+                    for (int attempt = 0; attempt < 36; attempt++)
+                    {
+                        float direction = heading + (attempt / 2) * 140;
+                        float turn = (attempt % 2 == 0 ? 1 : -1) * (n.stream ? 14 : 144);
+                        int part = 1;
+                        for (; part < n.group; part++)
+                        {
+                            var next = notes[i+part];
+                            next.head = notes[i+part-1].head + Step(direction, stride);
+                            next.tail = next.head;
+                            if (!Inside(next.head) || !Clear(notes, i+part, next.head, next.head, next.time-approach)) break;
+                            notes[i+part] = next;
+                            direction += turn;
+                        }
+                        if (part == n.group) return true;
+                    }
+                    continue;
+                }
                 float slide = heading + Range(-48, 48);
                 for (int j = 0; j < (n.duration > 0 ? 24 : 1); j++)
                 {
@@ -109,14 +135,19 @@ internal static class ChartPlacement
         for (int i = 0; i < notes.Length;)
         {
             reroute = !Place(i, reroute);
-            if (!reroute) i++;
-            else if (++retries <= 100) i = Mathf.Max(0, i - 3);
+            if (!reroute) i += Mathf.Max(1, notes[i].group);
+            else if (++retries <= 100)
+            {
+                i = Mathf.Max(0, i - 3);
+                i -= notes[i].part;
+            }
             else
             {
                 Debug.LogWarning("No clear route found. Using grid placement.");
-                return;
+                return false;
             }
         }
         for (int i = 0; i < notes.Length; i++) chart[i] = notes[i];
+        return true;
     }
 }

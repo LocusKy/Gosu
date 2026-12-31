@@ -63,6 +63,7 @@ public class NoteSpawner : MonoBehaviour
             return;
         }
 
+        if (songManager.Orbits.Count > 0) gameObject.AddComponent<OrbitBreak>().Setup(songManager);
         if (songManager.Chart == null) Debug.LogError("Audio analysis did not produce a chart.");
     }
 
@@ -101,17 +102,43 @@ public class NoteSpawner : MonoBehaviour
         }
     }
 
+    static void Link(Note previous, Vector2 end, bool stream)
+    {
+        Vector2 start = previous.transform.position;
+        Vector2 inset = (end-start).normalized * Note.HitRadius;
+        var line = new GameObject("Pattern guide").AddComponent<LineRenderer>();
+        line.transform.SetParent(previous.transform, false);
+        line.sharedMaterial = previous.GetComponent<SpriteRenderer>().sharedMaterial;
+        line.positionCount = 2;
+        line.SetPosition(0, start + inset);
+        line.SetPosition(1, end - inset);
+        line.startColor = stream ? GosuPalette.Lilac : GosuPalette.Gold;
+        line.endColor = new Color(1,1,1,.28f);
+        line.startWidth = .055f;
+        line.endWidth = .02f;
+        line.sortingOrder = -10;
+    }
+
     void SpawnDueBeats()
     {
         var chart = songManager.Chart;
-        while (next < chart.Count && songManager.songTime >= chart[next].time - songManager.approachTime)
+        while (next < chart.Count && songManager.songTime >= chart[next].time - songManager.Approach)
         {
             var item = chart[next++];
             if (songManager.songTime - item.time > Note.LateWindow) continue;
             var note = Instantiate(notePrefab, item.head, Quaternion.identity).GetComponent<Note>();
             note.isFakeNote = item.fake;
+            // Keep close neighbours readable without changing the tap window.
+            if (item.stream && note.GetComponentInChildren<ApproachRing>() is ApproachRing ring)
+                ring.startScale = 1.75f;
             note.Initialize(songManager, item.time);
             if (item.duration > 0) note.AddSlider(item.tail, item.duration, item.returns);
+            if (item.part > 0 && activeNotes.Count > 0)
+            {
+                var previous = activeNotes[activeNotes.Count-1];
+                if (previous && (Vector2)previous.transform.position == chart[next-2].head)
+                    Link(previous, item.head, item.stream);
+            }
             activeNotes.Add(note);
         }
     }

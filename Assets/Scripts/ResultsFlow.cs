@@ -123,7 +123,7 @@ internal static class ResultsFlow
         else
         {
             backdrop.AddComponent<MenuBackdrop>();
-            if (index >= 0)
+            if (index >= 0 && catalog.tracks[index].artwork)
             {
                 var art = new GameObject("Results cover", typeof(RectTransform), typeof(CanvasRenderer));
                 art.layer = root.layer;

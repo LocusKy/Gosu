@@ -9,7 +9,7 @@ public class AudioAnalyzer : MonoBehaviour
     public float preferredMaxBPM = 200f;
     private float selectedBPM;
 
-float DetectBeatOffset(
+internal static float DetectBeatOffset(
     float[] onsetStrength,
     float secondsPerChunk,
     float bpm)
@@ -75,7 +75,7 @@ beatCount++;
     return bestOffset;
 }
 
-float DetectBPM(float[] energyLevels, float secondsPerChunk)
+internal static float DetectBPM(float[] energyLevels, float secondsPerChunk, float preferredMinBPM, float preferredMaxBPM)
 {
     float bestCorrelation = float.MinValue;
     float bestBPM = 120f;
@@ -199,6 +199,16 @@ Debug.Log("Selected BPM: " + selectedBPM.ToString("F2"));
             return;
         }
 
+        var imported = System.Array.Find(SongCatalog.Load().tracks, t => t.clip == audioClip && t.grid != null);
+        if (imported != null)
+        {
+            var grid = imported.grid;
+            songManager.bpm = grid.bpm;
+            songManager.beatOffset = grid.offset;
+            songManager.Chart = SongChart.Build(songManager, grid.energy, grid.onsets, grid.chunk, SongCatalog.Level);
+            return;
+        }
+
         Debug.Log("Analyzing: " + audioClip.name);
 
         Debug.Log("Duration: " + audioClip.length + " seconds");
@@ -255,7 +265,7 @@ for (int i = 1; i < energyLevels.Length; i++)
 
 float autocorrelationBPM = DetectBPM(
     onsetStrength,
-    secondsPerChunk
+    secondsPerChunk, preferredMinBPM, preferredMaxBPM
 );
 selectedBPM = autocorrelationBPM;
 

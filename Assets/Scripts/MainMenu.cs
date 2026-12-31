@@ -280,8 +280,16 @@ public class MainMenu : MonoBehaviour
     void Preview(int index)
     {
         if (leaving) return;
-        featured = index;
         if (previewLoop != null) StopCoroutine(previewLoop);
+        if (index < 0)
+        {
+            preview.Stop();
+            preview.clip = null;
+            preview.volume = 0;
+            previewLoop = null;
+            return;
+        }
+        featured = index;
         previewLoop = StartCoroutine(PlayExcerpt(catalog.tracks[index].clip));
     }
 

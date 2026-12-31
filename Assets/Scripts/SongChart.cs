@@ -10,7 +10,8 @@ public static class SongChart
     {
         public float time, duration;
         public Vector2 head, tail;
-        public bool fake, returns;
+        public bool fake, returns, stream;
+        public int group, part;
         public Vector2 Exit => returns ? head : tail;
         public float ReservedTime => returns ? duration * SliderPath.ReturnBeats : duration;
     }
@@ -54,9 +55,10 @@ public static class SongChart
         }
 
         var chart = new List<Item>();
+        float pace = Mathf.InverseLerp(90, 190, song.bpm);
         float free = 0;
         int lastSlider = 0, lastFake = 0;
-        int first = Mathf.Max(0, Mathf.CeilToInt((song.approachTime - song.beatOffset) / beat));
+        int first = Mathf.Max(0, Mathf.CeilToInt((song.Approach - song.beatOffset) / beat));
         for (int tick = 2 * first; ; tick++)
         {
             float time = song.beatOffset + tick * .5f * beat;
@@ -76,17 +78,17 @@ public static class SongChart
             bool offbeat = tick % 2 != 0;
             bool downbeat = tick % 4 == 0;
             if (offbeat && (level != Difficulty.Hard || power < .32f ||
-                (strength < .74f && !(tick % 8 == 7 && power > .62f)))) continue;
+                (strength < Mathf.Lerp(.84f, .64f, pace) && !(tick % 8 == 7 && power > .62f)))) continue;
             if (!downbeat && !offbeat && level == Difficulty.Easy &&
                 (tick % 8 != 6 || power < .69f || strength < 1)) continue;
-            if (!downbeat && level == Difficulty.Normal && power < .25f && strength < .65f) continue;
+            if (!downbeat && level == Difficulty.Normal && power < Mathf.Lerp(.3f, .2f, pace) && strength < .65f) continue;
 
             // Count potential overlap even if the player misses every note.
             int visible = 0;
             for (int i = chart.Count - 1; i >= 0; i--)
             {
                 var previous = chart[i];
-                if (previous.time + previous.duration + Note.LateWindow < time - song.approachTime) break;
+                if (previous.time + previous.duration + Note.LateWindow < time - song.Approach) break;
                 visible++;
             }
             if (visible >= (int)level + 2) continue;
@@ -113,9 +115,15 @@ public static class SongChart
                 if (corner) { item.fake = true; lastFake = chart.Count; }
             }
             chart.Add(item);
-            free = time + (item.duration > 0 ? beat * 2 : .20f);
+            free = time + (item.duration > 0 ? beat * 2 : Mathf.Min(.20f, beat * .5f));
         }
-        ChartPlacement.Apply(chart, seed, level, song.approachTime);
+        var baseline = new List<Item>(chart);
+        SongSections.Apply(chart, song, level, energy, onset, chunk, loud, accent);
+        if (!ChartPlacement.Apply(chart, seed, level, song.Approach))
+        {
+            song.Orbits.Clear();
+            return baseline;
+        }
         return chart;
     }
 }

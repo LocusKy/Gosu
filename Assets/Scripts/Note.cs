@@ -38,7 +38,7 @@ public class Note : MonoBehaviour
     }
 
     public float GetNoteTime() => songManager.songTime - scheduledHitTime + GetApproachTime();
-    public float GetApproachTime() => songManager.approachTime;
+    public float GetApproachTime() => songManager.Approach;
 
     // Signed error is in song seconds. Negative means early.
     internal static int Points(double error)
