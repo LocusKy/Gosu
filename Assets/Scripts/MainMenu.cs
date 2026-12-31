@@ -11,7 +11,10 @@ public class MainMenu : MonoBehaviour
     static readonly Color32 Lilac = GosuPalette.Lilac;
     static readonly Color32 Ink = GosuPalette.Ink;
     CanvasGroup group;
-    RectTransform content;
+    RectTransform content, homeLayout;
+    SongArtwork homeCover;
+    TextMeshProUGUI featuredTitle, featuredArtist;
+    static int featured = 1;
     RectTransform[] bars;
     bool leaving;
     MainMenu controller;
@@ -73,8 +76,15 @@ public class MainMenu : MonoBehaviour
         art.anchorMax = Vector2.one;
         art.gameObject.AddComponent<MenuBackdrop>().raycastTarget = false;
 
-        content = Rect("Menu", canvas.transform, 800, 700, 0);
-        group = content.gameObject.AddComponent<CanvasGroup>();
+        var home = Rect("Home", canvas.transform, 0, 0, 0);
+        home.anchorMin = Vector2.zero;
+        home.anchorMax = Vector2.one;
+        homeCover = Rect("Featured cover", home, 0, 0, 0).gameObject.AddComponent<SongArtwork>();
+        homeCover.AsBackdrop();
+        homeLayout = Rect("Home layout", home, 1600, 920, 0);
+        content = Rect("Menu", homeLayout, 720, 780, 0);
+        content.anchoredPosition = Vector2.right * 404;
+        group = home.gameObject.AddComponent<CanvasGroup>();
         group.alpha = 0;
         title.transform.SetParent(content, false);
         title.rectTransform.anchoredPosition = Vector2.up * 139;
@@ -106,6 +116,26 @@ public class MainMenu : MonoBehaviour
         homePlay = play;
         headingFont = title.font;
         bodyFont = label.font;
+        TextMeshProUGUI Caption(string text, float y, float size, Color tint)
+        {
+            var line = Rect("Feature", homeLayout, 680, size * 1.5f, y);
+            line.anchoredPosition += Vector2.left * 404;
+            var caption = line.gameObject.AddComponent<TextMeshProUGUI>();
+            caption.font = size > 40 ? headingFont : bodyFont;
+            caption.alignment = TextAlignmentOptions.MidlineLeft;
+            caption.textWrappingMode = TextWrappingModes.NoWrap;
+            caption.enableAutoSizing = true;
+            caption.fontSizeMin = 20;
+            caption.fontSizeMax = size;
+            caption.color = tint;
+            caption.text = text;
+            caption.raycastTarget = false;
+            return caption;
+        }
+        Caption("F E A T U R E D    T R A C K", -191, 20, GosuPalette.Gold);
+        featuredTitle = Caption("", -252, 67, Color.white);
+        featuredArtist = Caption("", -310, 29, Lilac);
+        Feature(SongCatalog.Load());
         Style(play, label, true);
         // A designer may already have connected Play in the open scene.
         bool connected = false;
@@ -133,7 +163,7 @@ public class MainMenu : MonoBehaviour
         settings.name = "Settings";
         settings.GetComponentInChildren<TextMeshProUGUI>().text = "Settings";
         settings.onClick = new Button.ButtonClickedEvent();
-        settings.onClick.AddListener(() => SettingsPanel.Open(content.gameObject, bodyFont));
+        settings.onClick.AddListener(() => SettingsPanel.Open(group.gameObject, bodyFont));
         quitRect.anchoredPosition = Vector2.down * 304;
 
         var events = EventSystem.current;
@@ -174,11 +204,20 @@ public class MainMenu : MonoBehaviour
         button.gameObject.AddComponent<MenuFeedback>();
     }
 
+    void Feature(SongCatalog library)
+    {
+        if (!library || library.tracks.Length == 0) return;
+        var track = library.tracks[Mathf.Clamp(featured, 0, library.tracks.Length - 1)];
+        homeCover.Show(track);
+        featuredTitle.text = track.title;
+        featuredArtist.text = track.artist;
+    }
+
     void Update()
     {
         if (!content) return;
-        var size = ((RectTransform)content.parent).rect.size;
-        content.localScale = Vector3.one * Mathf.Min(1f, Mathf.Min(size.x / 800, size.y / 760));
+        var size = ((RectTransform)group.transform).rect.size;
+        homeLayout.localScale = Vector3.one * Mathf.Min(size.x / 1620, size.y / 960);
         for (int i = 0; i < bars.Length; i++)
         {
             float envelope = 1 - Mathf.Abs(i - 4) / 5f;
@@ -214,7 +253,7 @@ public class MainMenu : MonoBehaviour
             return;
         }
         menu.StopAllCoroutines();
-        menu.StartCoroutine(menu.OpenBrowser());
+        menu.StartCoroutine(menu.OpenBrowser(featured));
     }
 
     IEnumerator OpenBrowser(int initialTrack = 0)
@@ -222,7 +261,7 @@ public class MainMenu : MonoBehaviour
         leaving = true;
         group.interactable = false;
         if (group.alpha > 0) yield return Fade(group, true);
-        content.gameObject.SetActive(false);
+        group.gameObject.SetActive(false);
         var root = Rect("Song Selection", transform, 0, 0, 0);
         root.anchorMin = Vector2.zero;
         root.anchorMax = Vector2.one;
@@ -241,6 +280,7 @@ public class MainMenu : MonoBehaviour
     void Preview(int index)
     {
         if (leaving) return;
+        featured = index;
         if (previewLoop != null) StopCoroutine(previewLoop);
         previewLoop = StartCoroutine(PlayExcerpt(catalog.tracks[index].clip));
     }
@@ -305,7 +345,8 @@ public class MainMenu : MonoBehaviour
             SceneManager.LoadSceneAsync("gosu");
             yield break;
         }
-        content.gameObject.SetActive(true);
+        Feature(catalog);
+        group.gameObject.SetActive(true);
         group.interactable = true;
         EventSystem.current?.SetSelectedGameObject(homePlay.gameObject);
         leaving = false;

@@ -49,7 +49,7 @@ public sealed class ResultsView : MonoBehaviour
 
     Button Control(string name, float x, float width, bool primary, System.Action action)
     {
-        var obj = Box(layout, name, x, -332, width, 84).gameObject;
+        var obj = Box(layout, name, x, -374, width, 84).gameObject;
         var surface = obj.AddComponent<MenuSurface>();
         surface.Init(primary);
         var button = obj.AddComponent<Button>();
@@ -62,11 +62,20 @@ public sealed class ResultsView : MonoBehaviour
     }
 
     bool failed;
-    Texture2D clockTexture;
+    Texture2D clockTexture, sticker;
+    RectTransform peek;
+
+    internal void Peek(float t)
+    {
+        float amount = GosuSettings.Current.reduced ? 1 : Mathf.SmoothStep(0,1,(t-.67f)/.31f);
+        peek.anchoredPosition = new Vector2(-81 - 108 * amount, 319 - 8 * amount);
+        peek.localRotation = Quaternion.Euler(0,0,19 * amount);
+    }
 
     void OnDestroy()
     {
         if (clockTexture) Destroy(clockTexture);
+        if (sticker) Destroy(sticker);
     }
 
     internal void BuildFailure(TMP_FontAsset heading, TMP_FontAsset body, System.Action retry, System.Action back)
@@ -82,6 +91,12 @@ public sealed class ResultsView : MonoBehaviour
         clockTexture.LoadImage(Resources.Load<TextAsset>("GosuClock").bytes, true);
         art.texture = clockTexture;
         art.raycastTarget = false;
+        sticker = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+        sticker.LoadImage(Resources.Load<TextAsset>("GosuPeek").bytes, true);
+        peek = Box(layout, "Peek", -81, 319, 128, 128f*sticker.height/sticker.width);
+        var chibi = peek.gameObject.AddComponent<RawImage>();
+        chibi.texture = sticker;
+        chibi.raycastTarget = false;
         var crest = Box(layout, "Title plaque", 0, 319, 320, 104);
         Surface(crest, 320, 104, GosuPalette.Gold);
         Surface(crest, 316, 100, Ink);
@@ -94,45 +109,50 @@ public sealed class ResultsView : MonoBehaviour
         Link(second, first, first);
     }
 
-    public void Build(TMP_FontAsset heading, TMP_FontAsset body, string trackTitle, GameManager stats,
+    public void Build(TMP_FontAsset heading, TMP_FontAsset body, string trackTitle, string artist, GameManager stats,
         string rank, System.Action retry, System.Action songs, System.Action home)
     {
         display = heading;
         regular = body;
-        layout = Box(transform, "Results layout", 0, 0, 1260, 890);
+        layout = Box(transform, "Results layout", 0, 0, 1600, 940);
         Resize();
-        Label(layout, "Heading", "Results", 0, 353, 900, 81, Lilac, true);
-        Label(layout, "Track", trackTitle, 0, 275, 1040, 32, Color.white);
+        Label(layout, "Heading", "RESULTS    /    " + SongCatalog.Level.ToString().ToUpperInvariant(),
+            -405, 380, 680, 24, GosuPalette.Gold).alignment = TextAlignmentOptions.Left;
+        Label(layout, "Track", trackTitle, -405, -183, 680, 66, Color.white, true).alignment = TextAlignmentOptions.Left;
+        Label(layout, "Artist", artist, -405, -244, 680, 29, Lilac).alignment = TextAlignmentOptions.Left;
 
-        medal = Box(layout, "Medallion", -326, 77, 302, 302);
-        Surface(medal, 302, 302, new Color32(111, 77, 139, 255));
-        Surface(medal, 297, 297, Ink);
-        Surface(medal, 274, 274, GosuPalette.Gold);
-        Surface(medal, 262, 262, new Color32(42, 24, 66, 255));
-        Label(medal, "Rank", rank, 0, 4, 225, 175, GosuPalette.Gold, true);
+        medal = Box(layout, "Medallion", 139, 263, 188, 188);
+        Surface(medal, 188, 188, GosuPalette.Gold);
+        Surface(medal, 182, 182, Ink);
+        Label(medal, "Rank", rank, 0, 5, 151, 129, GosuPalette.Gold, true);
+        Label(layout, "Score caption", "SCORE", 500, 324, 400, 23, Muted);
+        points = Label(layout, "Score", "", 500, 252, 486, 101, Color.white, true);
+        Label(layout, "Accuracy caption", "ACCURACY", 219, 84, 300, 22, Muted);
+        Label(layout, "Combo caption", "MAX COMBO", 574, 84, 300, 22, Muted);
+        accuracy = Label(layout, "Accuracy", "", 219, 24, 319, 59, Lilac, true);
+        combo = Label(layout, "MaxCombo", "", 574, 24, 319, 59, Lilac, true);
 
-        Label(layout, "Score caption", "SCORE", 192, 189, 360, 24, Muted);
-        points = Label(layout, "Score", "", 192, 111, 640, 105, Color.white, true);
-        Label(layout, "Accuracy caption", "ACCURACY", 43, 13, 270, 22, Muted);
-        Label(layout, "Combo caption", "MAX COMBO", 341, 13, 270, 22, Muted);
-        accuracy = Label(layout, "Accuracy", "", 43, -32, 270, 44, Lilac);
-        combo = Label(layout, "MaxCombo", "", 341, -32, 270, 44, Lilac);
-
-        var strip = Box(layout, "Judgments", 0, -172, 1110, 140);
-        Surface(strip, 1110, 140, new Color32(49, 34, 72, 230));
         string[] names = { "Perfect", "Great", "Good", "OK", "Miss" };
         int[] counts = { stats.perfectHits, stats.greatHits, stats.goodHits, stats.okHits, stats.misses };
+        int total = Mathf.Max(1, stats.perfectHits + stats.greatHits + stats.goodHits + stats.okHits + stats.misses);
         for (int i = 0; i < names.Length; i++)
         {
-            float x = (i - 2) * 207;
-            Color32 tint = i == 0 ? GosuPalette.Gold : i == 4 ? GosuPalette.Rose : Muted;
-            Label(strip, names[i] + " caption", names[i], x, 26, 188, 24, tint);
-            Label(strip, names[i], counts[i].ToString(), x, -19, 188, 42, Color.white);
+            float y = -71 - i * 47;
+            Color32 tint = i == 0 ? GosuPalette.Gold : i == 4 ? GosuPalette.Rose : Lilac;
+            Label(layout, names[i]+" caption", names[i], 125, y, 143, 24, tint).alignment = TextAlignmentOptions.Left;
+            var rail = Box(layout, "Distribution", 415, y, 390, 9);
+            Surface(rail,390,9,new Color32(68,49,94,255));
+            if (counts[i] > 0)
+            {
+                float width = Mathf.Max(9,390f*counts[i]/total);
+                Surface(Box(rail,"Fill",(width-390)/2,0,width,9),width,9,tint);
+            }
+            Label(layout, names[i], counts[i].ToString(), 686, y, 99, 29, Color.white).alignment = TextAlignmentOptions.Right;
         }
 
-        var first = Control("Retry", -329, 286, true, retry);
-        var middle = Control("Song Selection", 0, 350, false, songs);
-        var last = Control("Home", 329, 286, false, home);
+        var first = Control("Retry", 607, 266, true, retry);
+        var middle = Control("Song Selection", 272, 350, false, songs);
+        var last = Control("Home", -628, 236, false, home);
         Link(first, last, middle);
         Link(middle, first, last);
         Link(last, middle, first);
@@ -168,7 +188,7 @@ public sealed class ResultsView : MonoBehaviour
             layout.localScale = Vector3.one * Mathf.Min(size.x / 900, size.y / 768);
             return;
         }
-        layout.localScale = Vector3.one * Mathf.Min(1, Mathf.Min(size.x / 1260, size.y / 890));
+        layout.localScale = Vector3.one * Mathf.Min(size.x / 1620, size.y / 960);
     }
 
     IEnumerator Reveal(int score, float percent, int maxCombo)

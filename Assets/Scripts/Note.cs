@@ -97,7 +97,11 @@ public class Note : MonoBehaviour
         if (heldPoints > 0 && points > 0) songManager.TailFeedback();
         else songManager.Feedback(points > 0);
         var game = GameManager.Instance;
-        if (points == 0) game.RegisterMiss(hitFake: isFakeNote);
+        if (points == 0)
+        {
+            songManager.LastMiss = transform.position;
+            game.RegisterMiss(hitFake: isFakeNote);
+        }
         else game.RegisterHit(points);
 
         string judgment = points switch
@@ -109,6 +113,6 @@ public class Note : MonoBehaviour
             _ => "MISS"
         };
         game.ShowJudgment(judgment, transform.position);
-        Destroy(gameObject);
+        if (!songManager.Finished) Destroy(gameObject);
     }
 }

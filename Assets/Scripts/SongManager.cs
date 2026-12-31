@@ -30,6 +30,8 @@ public class SongManager : MonoBehaviour
 
     internal void TailFeedback() => feedback.PlayOneShot(tail, .36f);
 
+    internal Vector3 LastMiss { get; set; }
+
     internal void Fail()
     {
         if (Finished) return;
