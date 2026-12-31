@@ -1,0 +1,158 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+public sealed class PlayerStats : MonoBehaviour
+{
+    RectTransform layout;
+    TMP_FontAsset body, display;
+    System.Action closed;
+    static readonly Color32 Gold = GosuPalette.Gold;
+    static readonly Color32 Lilac = GosuPalette.Lilac;
+    static readonly Color32 Muted = GosuPalette.Muted;
+    static readonly Color32 Rail = new Color32(68, 49, 94, 255);
+
+    static RectTransform Box(Transform parent, string name, float x, float y, float w, float h)
+    {
+        var rect = (RectTransform)new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer)).transform;
+        rect.SetParent(parent, false);
+        rect.gameObject.layer = parent.gameObject.layer;
+        rect.anchoredPosition = new Vector2(x, y);
+        rect.sizeDelta = new Vector2(w, h);
+        return rect;
+    }
+
+    internal static void Open(Transform parent, System.Action closed)
+    {
+        var catalog = SongCatalog.Load();
+        var sample = parent.GetComponentInChildren<TextMeshProUGUI>(true);
+        var overlay = Box(parent, "Player statistics", 0, 0, 0, 0);
+        overlay.anchorMin = Vector2.zero;
+        overlay.anchorMax = Vector2.one;
+        overlay.gameObject.AddComponent<Image>().color = new Color32(18, 10, 30, 247);
+        var page = overlay.gameObject.AddComponent<PlayerStats>();
+        page.closed = closed;
+        page.display = catalog.resultsHeading;
+        page.body = sample ? sample.font : page.display;
+        page.Build(catalog);
+    }
+
+    void Label(string text, float x, float y, float width, float size, Color tint,
+        bool left = false, bool heading = false, Transform parent = null)
+    {
+        var label = Box(parent ? parent : layout, text, x, y, width, size * 1.4f)
+            .gameObject.AddComponent<TextMeshProUGUI>();
+        label.font = heading ? display : body;
+        label.color = tint;
+        label.alignment = left ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Center;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.enableAutoSizing = true;
+        label.fontSizeMax = size;
+        label.fontSizeMin = size * .55f;
+        label.raycastTarget = false;
+        label.text = text;
+    }
+
+    void Bar(float x, float y, float width, Color tint)
+    {
+        var bar = Box(layout, "Line", x, y, width, 6).gameObject.AddComponent<MenuSurface>();
+        bar.color = tint;
+        bar.raycastTarget = false;
+    }
+
+    void Build(SongCatalog catalog)
+    {
+        layout = Box(transform, "Statistics layout", 0, 0, 1540, 900);
+        OnRectTransformDimensionsChange();
+        var data = ProgressStore.Data;
+        var songs = new HashSet<string>();
+        int sRanks = 0;
+        foreach (var board in data.boards)
+        {
+            if (board.clears == 0) continue;
+            songs.Add(board.id);
+            if (board.bestRank == "S") sRanks++;
+        }
+        Label("Player statistics", -268, 366, 890, 72, Lilac, true, true);
+        var back = Box(layout, "Close stats", 608, 362, 204, 68).gameObject;
+        var surface = back.AddComponent<MenuSurface>();
+        surface.Init(true);
+        var button = back.AddComponent<Button>();
+        button.targetGraphic = surface;
+        button.transition = Selectable.Transition.None;
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        button.onClick.AddListener(Close);
+        back.AddComponent<MenuFeedback>();
+        Label("Back", 0, 0, 160, 28, GosuPalette.Ink, parent: back.transform);
+        EventSystem.current?.SetSelectedGameObject(null);
+
+        string[] labels = { "TOTAL PLAYS", "COMPLETIONS", "SONGS CLEARED", "HIGHEST COMBO" };
+        string[] values = { data.plays.ToString(), data.clears.ToString(), songs.Count.ToString(), data.highestCombo + "x" };
+        for (int i = 0; i < labels.Length; i++)
+        {
+            float x = -537 + i * 358;
+            Label(labels[i], x, 246, 334, 21, Muted);
+            Label(values[i], x, 185, 334, 56, i == 3 ? (Color)Gold : Color.white, heading: true);
+        }
+        Bar(0, 120, 1420, Rail);
+        Label("Best ranks", -515, 57, 390, 40, Lilac, true, true);
+        for (int i = 0; i < 3; i++)
+            Label(((Difficulty)i).ToString(), -244 + i * 123, 54, 118, 22, Muted);
+
+        float spacing = Mathf.Min(68, 410f / Mathf.Max(1, catalog.tracks.Length));
+        for (int i = 0; i < catalog.tracks.Length; i++)
+        {
+            var track = catalog.tracks[i];
+            float y = 19 - spacing * (i + .5f);
+            Label(track.title, -516, y, 388, Mathf.Min(27, spacing * .54f), Color.white, true);
+            for (int j = 0; j < 3; j++)
+            {
+                var board = data.boards.Find(b => b.id == track.id && b.level == (Difficulty)j);
+                string rank = board != null && board.clears > 0 ? board.bestRank : "-";
+                Label(rank, -244 + j * 123, y, 96, Mathf.Min(34, spacing * .6f),
+                    rank == "S" ? Gold : rank == "-" ? Muted : Lilac, heading: true);
+            }
+        }
+
+        Label("Milestones", 401, 57, 620, 40, Lilac, true, true);
+        Milestone(0, "Complete your first song", data.clears, 1);
+        Milestone(1, "Reach a 50x combo", data.highestCombo, 50);
+        Milestone(2, "Clear 3 different songs", songs.Count, 3);
+        Milestone(3, "Earn an S rank", sRanks, 1);
+        Milestone(4, "Complete 25 runs", data.clears, 25);
+    }
+
+    void Milestone(int row, string goal, int value, int target)
+    {
+        float y = -14 - row * 82;
+        bool earned = value >= target;
+        Label(goal, 306, y, 430, 25, Color.white, true);
+        Label(earned ? "Unlocked" : $"{value} / {target}", 632, y, 154, 22, earned ? Gold : Muted);
+        Bar(400, y - 28, 618, Rail);
+        float fill = 618f * Mathf.Clamp01((float)value / target);
+        if (fill > 0) Bar(91 + fill / 2, y - 28, fill, earned ? Gold : Lilac);
+    }
+
+    void OnRectTransformDimensionsChange()
+    {
+        if (!layout) return;
+        var size = ((RectTransform)transform).rect.size;
+        layout.localScale = Vector3.one * Mathf.Min(size.x / 1540, size.y / 900);
+    }
+
+    void LateUpdate()
+    {
+        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Close();
+    }
+
+    void Close()
+    {
+        if (!gameObject.activeSelf) return;
+        gameObject.SetActive(false);
+        closed?.Invoke();
+        Destroy(gameObject);
+    }
+}

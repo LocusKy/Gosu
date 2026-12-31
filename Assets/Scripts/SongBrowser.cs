@@ -79,20 +79,97 @@ public sealed class SongBrowser : MonoBehaviour
     ScrollRect scroll;
     RectTransform thumb;
     GameObject previewPage, recordsPage;
-    TextMeshProUGUI recordsHeading, recordsTrack;
+    TextMeshProUGUI recordsHeading, recordsTrack, personalBest, emptyRecords;
+    readonly TextMeshProUGUI[,] cells = new TextMeshProUGUI[10,6];
+    bool statsOpen;
+    int page;
     readonly Button[] pages = new Button[3];
     RectTransform underline;
     const float Pitch = 111;
 
     void Page(int index)
     {
+        page = index;
         previewPage.SetActive(index == 0);
         recordsPage.SetActive(index != 0);
-        recordsHeading.text = pages[index].name;
+        RefreshRecords();
         underline.anchoredPosition = new Vector2(((RectTransform)pages[index].transform).anchoredPosition.x,359);
         cover.canvasRenderer.SetAlpha(index == 0 ? 1f : .25f);
         for (int i = 0; i < pages.Length; i++)
             pages[i].GetComponentInChildren<TextMeshProUGUI>().color = i == index ? GosuPalette.Gold : Muted;
+    }
+
+    void BuildRecords(TMP_FontAsset heading)
+    {
+        var records = Box(layout,"Records page",0,0,0,0);
+        recordsPage = records.gameObject;
+        recordsTrack = Text(records,"",-431,298,650,38,Color.white,true,heading);
+        recordsHeading = Text(records,"",-431,254,650,21,Lilac,true);
+        emptyRecords = Text(records,"Finish a song on this difficulty to record a score.",-431,26,650,23,Muted);
+        string[] labels = { "#", "Score", "Rank", "Accuracy", "Combo", "Date" };
+        int[] widths = { 48, 150, 72, 132, 98, 150 };
+        float x = -756;
+        for (int c = 0; c < labels.Length; c++)
+        {
+            int width = widths[c];
+            float center = x + width * .5f;
+            Text(records,labels[c],center,205,width,19,Muted);
+            for (int r = 0; r < cells.GetLength(0); r++)
+                cells[r,c] = Text(records,"",center,162-r*35,width,21,Color.white);
+            x += width;
+        }
+    }
+
+    void RefreshRecords()
+    {
+        if (current < 0) return;
+        var track = library.tracks[current];
+        var board = ProgressStore.Find(track.id, SongCatalog.Level);
+        if (page == 0)
+        {
+            personalBest.text = board == null || board.top.Count == 0
+                ? "No personal best yet"
+                : $"{board.top[0].score:D8}    /    {board.top[0].accuracy:F2}%    /    {board.top[0].combo}x    /    {board.top[0].rank}";
+            return;
+        }
+        bool leaderboard = page == 1;
+        var entries = leaderboard ? board?.top : board?.recent;
+        int count = entries?.Count ?? 0;
+        recordsTrack.text = track.title;
+        recordsHeading.text = SongCatalog.Level + (leaderboard ? "   /   Local top 10" : "   /   Latest 10 clears");
+        if (count > 0) recordsHeading.text += $"   /   Best rank {board.bestRank}   /   Clears {board.clears}";
+        emptyRecords.gameObject.SetActive(count == 0);
+        for (int r = 0; r < cells.GetLength(0); r++)
+        {
+            for (int c = 0; c < cells.GetLength(1); c++)
+            {
+                var cell = cells[r,c];
+                cell.gameObject.SetActive(r < count);
+                cell.color = leaderboard && r == 0 ? GosuPalette.Gold : c == 2 ? Lilac : Color.white;
+            }
+            if (r >= count) continue;
+            var entry = entries[r];
+            cells[r,0].text = (r+1).ToString("00");
+            cells[r,1].text = entry.score.ToString("D8");
+            cells[r,2].text = entry.rank;
+            cells[r,3].text = entry.accuracy.ToString("F2") + "%";
+            cells[r,4].text = entry.combo + "x";
+            cells[r,5].text = entry.date;
+        }
+    }
+
+    void OpenStats()
+    {
+        if (statsOpen) return;
+        statsOpen = true;
+        scroll.StopMovement();
+        layout.gameObject.SetActive(false);
+        PlayerStats.Open(transform, () =>
+        {
+            layout.gameObject.SetActive(true);
+            statsOpen = false;
+            opened = Time.frameCount;
+        });
     }
 
     void BuildScroll()
@@ -203,14 +280,12 @@ public sealed class SongBrowser : MonoBehaviour
             image.color = gold;
             image.raycastTarget = false;
         }
-        var records = Box(layout,"Records page",0,0,0,0);
-        recordsPage = records.gameObject;
-        recordsTrack = Text(records,"",-437,166,548,28,Lilac);
-        recordsHeading = Text(records,"",-437,80,540,49,Color.white,false,heading);
-        Text(records,"Coming soon",-437,13,540,24,Muted);
+        Text(previewRoot,"PERSONAL BEST",-662,-223,188,18,gold,true);
+        personalBest = Text(previewRoot,"",-409,-223,318,21,Color.white,true);
+        BuildRecords(heading);
         Page(0);
-        Text(layout,"PROGRESSION",-660,-223,192,18,Muted,true);
-        Text(layout,"Coming soon",-489,-223,158,19,Lilac,true);
+        var stats = Control("Player stats",-151,-224,165,52,false,OpenStats);
+        Text(stats.transform,"Player stats",0,0,148,21,Lilac);
         rows = new MenuSurface[catalog.tracks.Length];
         order = new int[rows.Length];
         BuildScroll();
@@ -248,6 +323,7 @@ public sealed class SongBrowser : MonoBehaviour
     void SetLevel(int index)
     {
         SongCatalog.Level = (Difficulty)index;
+        RefreshRecords();
         for (int i = 0; i < levels.Length; i++)
         {
             levels[i].Init(i == index);
@@ -263,7 +339,7 @@ public sealed class SongBrowser : MonoBehaviour
         title.text = track.title;
         artist.text = track.artist;
         cover.Show(track);
-        recordsTrack.text = track.title;
+        RefreshRecords();
         length.text = "Length   " + Length(index);
         previewNumber.text = $"TRACK   {index+1:00} / {rows.Length:00}";
         Position();
@@ -280,7 +356,7 @@ public sealed class SongBrowser : MonoBehaviour
 
     void Update()
     {
-        if (!layout) return;
+        if (!layout || statsOpen) return;
         var size = ((RectTransform)transform).rect.size;
         layout.localScale = Vector3.one * Mathf.Min(size.x / 1620, size.y / 960);
         age = GosuSettings.Current.reduced ? 1 : age + Time.unscaledDeltaTime;

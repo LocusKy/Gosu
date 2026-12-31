@@ -14,28 +14,34 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SongCatalog
   resultsHeading: {fileID: 11400000, guid: bf784421d7dfa5c4a89bb69201a5f9ac, type: 2}
   tracks:
-  - title: Broken Vessel
+  - id: ce1cedead1d72b0468320a951f546a24
+    title: Broken Vessel
     artist: Hollow Knight OST
     clip: {fileID: 8300000, guid: ce1cedead1d72b0468320a951f546a24, type: 3}
     artwork: {fileID: 2800000, guid: 46eac2c5a79844f8a3f5cb25db24d2ca, type: 3}
-  - title: Ripples of Past Reverie
+  - id: 6025135588d09c64481441d161b5c3e2
+    title: Ripples of Past Reverie
     artist: HOYO-MiX  /  English vocals
     clip: {fileID: 8300000, guid: 6025135588d09c64481441d161b5c3e2, type: 3}
     artwork: {fileID: 2800000, guid: 873e9658e7054d3cb713f2785e5a448f, type: 3}
-  - title: Closer
+  - id: a0a6032a91692db469dbc11af339de6e
+    title: Closer
     artist: Ne-Yo
     clip: {fileID: 8300000, guid: a0a6032a91692db469dbc11af339de6e, type: 3}
     artwork: {fileID: 2800000, guid: af8150c1e5754cfcb790b9b82a01030b, type: 3}
-  - title: Love Options
+  - id: d625425e9214e3d4a84a432de5eda4e4
+    title: Love Options
     artist: BESTie
     clip: {fileID: 8300000, guid: d625425e9214e3d4a84a432de5eda4e4, type: 3}
     bpmOverride: 123
     artwork: {fileID: 2800000, guid: ef9cf7a83cda4ccb87bb3bcae88e3e63, type: 3}
-  - title: Seiza ni Naretara
+  - id: 7f3ea16fd9d334343a466a4327ec21ba
+    title: Seiza ni Naretara
     artist: Kessoku Band
     clip: {fileID: 8300000, guid: 7f3ea16fd9d334343a466a4327ec21ba, type: 3}
     artwork: {fileID: 2800000, guid: a2b30d31888749b3a0bbf680cbcc38af, type: 3}
-  - title: Amanojaku Hero
+  - id: 34161ea7b0f4e07478c968884881a1d2
+    title: Amanojaku Hero
     artist: Sangatsu no Phantasia
     clip: {fileID: 8300000, guid: 34161ea7b0f4e07478c968884881a1d2, type: 3}
     artwork: {fileID: 2800000, guid: 2cf4cfd5ff4748bfa6bbdf66d53ff53c, type: 3}

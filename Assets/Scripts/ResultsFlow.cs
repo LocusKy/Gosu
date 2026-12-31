@@ -24,9 +24,10 @@ internal static class ResultsFlow
             yield return null;
         while (song.Paused) yield return null;
         song.Finished = true;
+        bool best = song.CompleteRun();
         yield return new WaitForSecondsRealtime(.5f);
 
-        Show(clip, false);
+        Show(clip, false, best);
     }
 
     internal static IEnumerator Failure(SongManager song)
@@ -91,7 +92,7 @@ internal static class ResultsFlow
         UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(fade.GetComponentInChildren<Button>().gameObject);
     }
 
-    static CanvasGroup Show(AudioClip clip, bool failed)
+    static CanvasGroup Show(AudioClip clip, bool failed, bool best = false)
     {
         var stats = GameManager.Instance;
         if (!stats) return null;
@@ -157,8 +158,10 @@ internal static class ResultsFlow
         }
         bool empty = stats.perfectHits + stats.greatHits + stats.goodHits + stats.okHits + stats.misses == 0;
         string rank = empty ? "D" : Rank(stats.CalculateAccuracy());
-        root.AddComponent<ResultsView>().Build(heading, body, title, index >= 0 ? catalog.tracks[index].artist : "", stats, rank,
+        var view = root.AddComponent<ResultsView>();
+        view.Build(heading, body, title, index >= 0 ? catalog.tracks[index].artist : "", stats, rank,
             () => Navigate(true, false), () => Navigate(false, true), () => Navigate(false, false));
+        view.ShowRecord(best);
         return controls;
     }
 

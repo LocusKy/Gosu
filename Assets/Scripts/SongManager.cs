@@ -27,6 +27,29 @@ public class SongManager : MonoBehaviour
     AudioSource feedback;
     AudioClip hit, miss, tail;
     Coroutine results;
+    string progressId;
+    Difficulty level;
+    bool started;
+    GameManager stats;
+
+    internal bool CompleteRun()
+    {
+        if (!started) return false;
+        started = false;
+        return ProgressStore.Complete(progressId, level, stats);
+    }
+
+    void KeepCombo()
+    {
+        if (started && stats) ProgressStore.KeepCombo(stats.maxCombo);
+    }
+
+    void OnApplicationQuit() => KeepCombo();
+    void OnDisable() => KeepCombo();
+    void OnApplicationPause(bool paused)
+    {
+        if (paused) KeepCombo();
+    }
 
     internal void TailFeedback() => feedback.PlayOneShot(tail, .36f);
 
@@ -36,6 +59,7 @@ public class SongManager : MonoBehaviour
     {
         if (Finished) return;
         Finished = true;
+        KeepCombo();
         if (results != null) StopCoroutine(results);
         StartCoroutine(ResultsFlow.Failure(this));
     }
@@ -53,6 +77,10 @@ public class SongManager : MonoBehaviour
 
     void Start()
     {
+        stats = GameManager.Instance;
+        level = SongCatalog.Level;
+        var track = System.Array.Find(SongCatalog.Load().tracks, t => t.clip == audioSource.clip);
+        progressId = track?.id;
         latency = GosuSettings.Current.latency / 1000.0;
         baseVolume = audioSource.volume;
         ApplyAudio();
@@ -71,6 +99,11 @@ public class SongManager : MonoBehaviour
     void Update()
     {
         if (Paused || Finished) return;
+        if (!started && !string.IsNullOrEmpty(progressId) && AudioSettings.dspTime >= songStartDSPTime && audioSource.isPlaying)
+        {
+            started = true;
+            ProgressStore.Begin();
+        }
         double elapsedTime = ChartTime;
 
         songTime = Mathf.Max(0f, (float)elapsedTime);

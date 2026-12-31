@@ -5,6 +5,8 @@ public sealed class SongCatalog : ScriptableObject
     [System.Serializable]
     public sealed class Track
     {
+        [Tooltip("Stable progress key. Keep unchanged when editing metadata.")]
+        public string id;
         public string title;
         public string artist;
         public AudioClip clip;

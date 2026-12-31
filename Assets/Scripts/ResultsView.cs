@@ -165,6 +165,36 @@ public sealed class ResultsView : MonoBehaviour
         StartCoroutine(Reveal(stats.score, stats.CalculateAccuracy(), stats.maxCombo));
     }
 
+    internal void ShowRecord(bool best)
+    {
+        if (ProgressStore.SaveFailed)
+        {
+            Label(layout, "Save warning", "Could not save progress", -405, 318, 680, 27,
+                GosuPalette.Rose).alignment = TextAlignmentOptions.Left;
+            return;
+        }
+        if (!best) return;
+        var badge = Label(layout, "New Personal Best", "New Personal Best", -405, 313, 680, 44,
+            GosuPalette.Gold, true);
+        badge.alignment = TextAlignmentOptions.Left;
+        if (!GosuSettings.Current.reduced) StartCoroutine(RecordReveal(badge));
+    }
+
+    static IEnumerator RecordReveal(TextMeshProUGUI label)
+    {
+        var end = label.rectTransform.anchoredPosition;
+        label.alpha = 0;
+        yield return new WaitForSecondsRealtime(.55f);
+        for (float t = 0; t < 1; t += Time.unscaledDeltaTime / .55f)
+        {
+            label.alpha = Mathf.SmoothStep(0, 1, t * 1.8f);
+            label.rectTransform.anchoredPosition = end + Vector2.down * (24 * Mathf.Pow(1-t,3) - 5 * Mathf.Sin(t*Mathf.PI));
+            yield return null;
+        }
+        label.rectTransform.anchoredPosition = end;
+        label.alpha = 1;
+    }
+
     static void Link(Button button, Button previous, Button next)
     {
         button.navigation = new Navigation
