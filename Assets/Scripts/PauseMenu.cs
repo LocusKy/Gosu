@@ -59,9 +59,9 @@ public sealed class PauseMenu : MonoBehaviour
         overlay = panel.gameObject;
         panel.anchorMin = Vector2.zero;
         panel.anchorMax = Vector2.one;
-        overlay.AddComponent<Image>().color = new Color32(9, 15, 29, 237);
+        overlay.AddComponent<Image>().color = new Color32(18, 10, 30, 237);
         var body = game.scoreText.font;
-        Label(panel, "Paused", 245, 88, new Color32(127,255,212,255), SongCatalog.Load().resultsHeading);
+        Label(panel, "Paused", 245, 88, GosuPalette.Lilac, SongCatalog.Load().resultsHeading);
         Label(panel, SongCatalog.Level.ToString(), 164, 28, Color.white, body);
         string[] names = { "Resume", "Restart", "Song Selection", "Quit to Home" };
         for (int i = 0; i < names.Length; i++)
@@ -74,7 +74,7 @@ public sealed class PauseMenu : MonoBehaviour
             button.targetGraphic = surface;
             button.transition = Selectable.Transition.None;
             obj.AddComponent<MenuFeedback>();
-            Label(obj.transform, names[i], 0, 32, i == 0 ? new Color32(16,21,34,255) : Color.white, body);
+            Label(obj.transform, names[i], 0, 32, i == 0 ? GosuPalette.Ink : Color.white, body);
             button.onClick.AddListener(() => Choose(choice));
             if (i == 0) EventSystem.current.SetSelectedGameObject(obj);
         }

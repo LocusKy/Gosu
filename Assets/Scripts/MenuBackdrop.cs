@@ -5,9 +5,9 @@ using UnityEngine.UI;
 [RequireComponent(typeof(RectTransform), typeof(CanvasRenderer))]
 public sealed class MenuBackdrop : MaskableGraphic
 {
-    private static readonly Color Mint = new Color32(127, 255, 212, 255);
-    private static readonly Color Teal = new Color32(38, 173, 165, 255);
-    private static readonly Color Blue = new Color32(86, 113, 197, 255);
+    private static readonly Color Lilac = GosuPalette.Lilac;
+    private static readonly Color Orchid = new Color32(181, 81, 209, 255);
+    private static readonly Color Violet = new Color32(126, 91, 250, 255);
     private const float Tau = Mathf.PI * 2f;
 
     protected override void Awake()
@@ -29,8 +29,8 @@ public sealed class MenuBackdrop : MaskableGraphic
         float unit = Mathf.Min(r.width / 1400f, r.height / 1080f);
         if (unit <= 0f) return;
 
-        Color bottom = new Color32(12, 17, 31, 255);
-        Color top = new Color32(19, 28, 46, 255);
+        Color bottom = GosuPalette.Night;
+        Color top = new Color32(38, 23, 58, 255);
         mesh.AddVert(new Vector2(r.xMin, r.yMin), bottom, Vector2.zero);
         mesh.AddVert(new Vector2(r.xMin, r.yMax), top, Vector2.zero);
         mesh.AddVert(new Vector2(r.xMax, r.yMax), top, Vector2.zero);
@@ -41,11 +41,11 @@ public sealed class MenuBackdrop : MaskableGraphic
         float time = Time.unscaledTime;
         Vector2 left = r.min + new Vector2(102, 235) * unit;
         Vector2 right = r.max - new Vector2(118, 212) * unit;
-        Glow(mesh, left, 775 * unit, Blue, .21f);
-        Glow(mesh, right, 815 * unit, Teal, .18f);
-        Glow(mesh, r.center, 530 * unit, Teal, .055f);
-        Target(mesh, left, 288 * unit, unit, time, Blue);
-        Target(mesh, right, 245 * unit, unit, time + 2.4f, Teal);
+        Glow(mesh, left, 775 * unit, Violet, .21f);
+        Glow(mesh, right, 815 * unit, Orchid, .18f);
+        Glow(mesh, r.center, 530 * unit, Orchid, .055f);
+        Target(mesh, left, 288 * unit, unit, time, Violet);
+        Target(mesh, right, 245 * unit, unit, time + 2.4f, Orchid);
 
         // Deterministic placements keep menu decoration independent of gameplay RNG.
         for (int i = 1; i <= 36; i++)
@@ -58,8 +58,8 @@ public sealed class MenuBackdrop : MaskableGraphic
             point.y += Mathf.Sin(phase * .5f) * 9 * unit;
             float opacity = .34f + .18f * Mathf.Cos(phase);
             float size = (i % 5 == 0 ? 5 : 2) * unit;
-            Glow(mesh, point, size * 3, Mint, opacity * .24f, 8);
-            Glow(mesh, point, size, Mint, opacity, 8);
+            Glow(mesh, point, size * 3, Lilac, opacity * .24f, 8);
+            Glow(mesh, point, size, i % 3 == 0 ? (Color)GosuPalette.Gold : Lilac, opacity, 8);
         }
     }
 
@@ -76,7 +76,7 @@ public sealed class MenuBackdrop : MaskableGraphic
         float angle = time * .105f;
         Vector2 dot = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
         Glow(mesh, dot, unit * 34, accent, .5f);
-        Glow(mesh, dot, unit * 8, Mint, .9f);
+        Glow(mesh, dot, unit * 8, GosuPalette.Gold, .9f);
     }
 
     private static void Glow(VertexHelper mesh, Vector2 center, float radius,
@@ -100,9 +100,9 @@ public sealed class MenuBackdrop : MaskableGraphic
         float unit, float opacity)
     {
         const int segments = 160;
-        Color clear = Mint;
+        Color clear = Lilac;
         clear.a = 0;
-        Color line = Mint;
+        Color line = Lilac;
         line.a = opacity;
         for (int i = 0; i <= segments; i++)
         {

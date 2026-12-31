@@ -53,11 +53,11 @@ public class JudgmentUI : MonoBehaviour
         miss = judgment == "MISS";
         judgmentText.color = judgment switch
         {
-            "PERFECT" => new Color32(127, 255, 212, 255),
-            "GREAT" => new Color32(135, 215, 255, 255),
-            "GOOD" => new Color32(205, 179, 255, 255),
-            "OK" => new Color32(255, 206, 132, 255),
-            _ => new Color32(255, 114, 150, 255)
+            "PERFECT" => GosuPalette.Gold,
+            "GREAT" => GosuPalette.Lilac,
+            "GOOD" => new Color32(172, 154, 255, 255),
+            "OK" => new Color32(245, 163, 215, 255),
+            _ => GosuPalette.Rose
         };
 
         if (!burst)

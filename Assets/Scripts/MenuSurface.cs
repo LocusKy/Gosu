@@ -16,15 +16,15 @@ public sealed class MenuSurface : MaskableGraphic
     public void SetHighlight(bool active)
     {
         if (primary)
-            color = active ? new Color32(155, 255, 225, 255) : new Color32(127, 255, 212, 255);
+            color = active ? new Color32(235, 217, 255, 255) : GosuPalette.Lilac;
         else
-            color = active ? new Color32(48, 77, 89, 255) : new Color32(31, 44, 64, 225);
+            color = active ? new Color32(85, 59, 114, 255) : new Color32(49, 34, 72, 225);
     }
 
     protected override void OnPopulateMesh(VertexHelper mesh)
     {
         mesh.Clear();
-        if (primary) Capsule(mesh, -6, new Color32(44, 150, 131, 255));
+        if (primary) Capsule(mesh, -6, new Color32(122, 76, 182, 255));
         Capsule(mesh, 0, color);
     }
 

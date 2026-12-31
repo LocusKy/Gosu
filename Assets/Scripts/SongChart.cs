@@ -113,6 +113,7 @@ public static class SongChart
             chart.Add(item);
             free = time + (item.duration > 0 ? beat * 2 : .20f);
         }
+        ChartPlacement.Apply(chart, seed, level, song.approachTime);
         return chart;
     }
 }

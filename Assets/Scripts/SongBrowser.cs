@@ -5,10 +5,10 @@ using UnityEngine.UI;
 
 public sealed class SongBrowser : MonoBehaviour
 {
-    static readonly Color32 Mint = new Color32(127, 255, 212, 255);
-    static readonly Color32 Navy = new Color32(16, 21, 34, 255);
-    static readonly Color32 Muted = new Color32(173, 194, 215, 255);
-    readonly Color32[] inks = { Mint, new Color32(255, 148, 183, 255), new Color32(159, 181, 255, 255) };
+    static readonly Color32 Lilac = GosuPalette.Lilac;
+    static readonly Color32 Ink = GosuPalette.Ink;
+    static readonly Color32 Muted = GosuPalette.Muted;
+    readonly Color32[] inks = { Lilac, GosuPalette.Gold, new Color32(243, 163, 217, 255) };
     TMP_FontAsset font;
     RectTransform layout, record;
     MenuSurface[] rows;
@@ -81,25 +81,25 @@ public sealed class SongBrowser : MonoBehaviour
         layout = Box(transform, "Library", 0, 0, 1440, 860);
         var exit = Control("Back", -575, 325, 170, 64, false, back);
         Text(exit.transform, "Back", 0, 0, 140, 27, Color.white);
-        Text(layout, "Song select", 0, 325, 620, 76, Mint, false, heading);
+        Text(layout, "Song select", 0, 325, 620, 76, Lilac, false, heading);
         Text(layout, "TRACKS   /   " + catalog.tracks.Length.ToString("00"), 293, 229, 688, 22, Muted, true);
 
         record = Box(layout, "Vinyl", -395, 44, 360, 360);
-        rim = Disc(record, 360, Mint);
-        Disc(record, 354, Navy);
+        rim = Disc(record, 360, Lilac);
+        Disc(record, 354, Ink);
         for (int i = 0; i < 9; i++)
         {
-            Disc(record, 330 - i * 19, new Color32(42, 59, 83, 255));
-            Disc(record, 327 - i * 19, Navy);
+            Disc(record, 330 - i * 19, new Color32(66, 45, 93, 255));
+            Disc(record, 327 - i * 19, Ink);
         }
-        label = Disc(record, 150, Mint);
-        Disc(record, 36, Navy);
+        label = Disc(record, 150, Lilac);
+        Disc(record, 36, Ink);
         Disc(record, 13, Color.white);
-        Disc(record, 14, Navy, 0, 53);
+        Disc(record, 14, Ink, 0, 53);
         Disc(record, 16, Color.white, 0, 156);
         title = Text(layout, "", -395, -201, 546, 44, Color.white, false, heading);
         artist = Text(layout, "", -395, -256, 530, 26, Muted);
-        Text(layout, "Q / W or click    •    Hold and follow sliders", -395, -315, 605, 23, Mint);
+        Text(layout, "Q / W or click    •    Hold and follow sliders", -395, -315, 605, 23, Lilac);
 
         rows = new MenuSurface[catalog.tracks.Length];
         for (int i = 0; i < rows.Length; i++)
@@ -107,7 +107,7 @@ public sealed class SongBrowser : MonoBehaviour
             int index = i;
             var track = catalog.tracks[i];
             var row = rows[i] = Control(track.title, 290, 166 - i * 90, 720, 77, false, () => Select(index));
-            Text(row.transform, (i + 1).ToString("00"), -301, 0, 60, 25, Mint);
+            Text(row.transform, (i + 1).ToString("00"), -301, 0, 60, 25, Lilac);
             Text(row.transform, track.title, -20, 13, 449, 30, Color.white, true);
             Text(row.transform, track.artist, -20, -17, 449, 21, Muted, true);
             int seconds = track.clip ? Mathf.RoundToInt(track.clip.length) : 0;
@@ -121,7 +121,7 @@ public sealed class SongBrowser : MonoBehaviour
         }
         SetLevel((int)SongCatalog.Level);
         var launch = Control("Play", 521, -298, 245, 76, true, () => startSong(current));
-        Text(launch.transform, "Play", 0, 0, 210, 37, Navy);
+        Text(launch.transform, "Play", 0, 0, 210, 37, Ink);
         Text(layout, "Up / Down    Song        Left / Right    Difficulty        Enter    Play        Esc    Back", 0, -389, 1290, 22, Muted);
         Select(Mathf.Clamp(initialTrack, 0, rows.Length - 1));
     }
@@ -134,7 +134,7 @@ public sealed class SongBrowser : MonoBehaviour
         for (int i = 0; i < levels.Length; i++)
         {
             levels[i].Init(i == index);
-            levels[i].GetComponentInChildren<TextMeshProUGUI>().color = i == index ? (Color)Navy : Color.white;
+            levels[i].GetComponentInChildren<TextMeshProUGUI>().color = i == index ? (Color)Ink : Color.white;
         }
     }
 
@@ -151,7 +151,7 @@ public sealed class SongBrowser : MonoBehaviour
             bool selected = i == index;
             rows[i].Init(selected);
             foreach (var t in rows[i].GetComponentsInChildren<TextMeshProUGUI>())
-                t.color = selected ? Navy : t.fontSizeMax > 28 ? Color.white : Muted;
+                t.color = selected ? Ink : t.fontSizeMax > 28 ? Color.white : Muted;
         }
         age = 0;
         listen(index);

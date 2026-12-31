@@ -3,10 +3,10 @@ using UnityEngine.SceneManagement;
 
 internal static class NoteSkin
 {
-    static Sprite mint, pink, orbit;
-    static readonly Color Mint = new Color32(127, 255, 212, 255);
-    static readonly Color Pink = new Color32(255, 116, 161, 255);
-    static readonly Color Ink = new Color32(16, 25, 45, 255);
+    static Sprite lilac, pink, orbit;
+    static readonly Color Lilac = GosuPalette.Lilac;
+    static readonly Color Pink = GosuPalette.Rose;
+    static readonly Color Ink = GosuPalette.Ink;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Register()
@@ -23,7 +23,7 @@ internal static class NoteSkin
 
     static void Prepare()
     {
-        if (!mint) mint = Bake("Mint", false, false);
+        if (!lilac) lilac = Bake("Lilac", false, false);
         if (!pink) pink = Bake("Decoy", true, false);
         if (!orbit) orbit = Bake("Orbit", false, true);
     }
@@ -34,13 +34,13 @@ internal static class NoteSkin
         JudgmentUI.ClearNear(note.transform.position);
         bool fake = note.isFakeNote;
         var face = note.GetComponent<SpriteRenderer>();
-        face.sprite = fake ? pink : mint;
+        face.sprite = fake ? pink : lilac;
         var ring = new GameObject("Orbit").AddComponent<SpriteRenderer>();
         ring.gameObject.layer = note.gameObject.layer;
         ring.transform.SetParent(approach, false);
         ring.transform.localScale = Vector3.one * (radius * 2);
         ring.sprite = orbit;
-        ring.color = fake ? Pink : Mint;
+        ring.color = fake ? Pink : Lilac;
         ring.sortingLayerID = face.sortingLayerID;
         ring.sortingOrder = face.sortingOrder - 1;
     }
@@ -84,7 +84,7 @@ internal static class NoteSkin
 
     static Color Face(float x, float y, float r, bool fake)
     {
-        Color hue = fake ? Pink : Mint;
+        Color hue = fake ? Pink : Lilac;
         // Flat disc, negative-space keyline and clean, circular outer stroke.
         Color pixel = Color.Lerp(Ink, hue, Edge(r, .84f));
         pixel = Color.Lerp(pixel, Color.white, 1 - Edge(r, .925f));

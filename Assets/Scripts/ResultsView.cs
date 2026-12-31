@@ -6,9 +6,9 @@ using UnityEngine.UI;
 
 public sealed class ResultsView : MonoBehaviour
 {
-    static readonly Color32 Mint = new Color32(127, 255, 212, 255);
-    static readonly Color32 Navy = new Color32(16, 21, 34, 255);
-    static readonly Color32 Muted = new Color32(173, 194, 215, 255);
+    static readonly Color32 Lilac = GosuPalette.Lilac;
+    static readonly Color32 Ink = GosuPalette.Ink;
+    static readonly Color32 Muted = GosuPalette.Muted;
     TMP_FontAsset display, regular;
     RectTransform layout, medal;
     TextMeshProUGUI points, accuracy, combo;
@@ -57,7 +57,7 @@ public sealed class ResultsView : MonoBehaviour
         button.transition = Selectable.Transition.None;
         button.onClick.AddListener(() => action());
         obj.AddComponent<MenuFeedback>();
-        Label(obj.transform, "Label", name, 0, 0, width - 48, 30, primary ? (Color)Navy : Color.white);
+        Label(obj.transform, "Label", name, 0, 0, width - 48, 30, primary ? (Color)Ink : Color.white);
         return button;
     }
 
@@ -68,31 +68,31 @@ public sealed class ResultsView : MonoBehaviour
         regular = body;
         layout = Box(transform, "Results layout", 0, 0, 1260, 890);
         Resize();
-        Label(layout, "Heading", "Results", 0, 353, 900, 81, Mint, true);
+        Label(layout, "Heading", "Results", 0, 353, 900, 81, Lilac, true);
         Label(layout, "Track", trackTitle, 0, 275, 1040, 32, Color.white);
 
         medal = Box(layout, "Medallion", -326, 77, 302, 302);
-        Surface(medal, 302, 302, new Color32(42, 87, 90, 255));
-        Surface(medal, 297, 297, Navy);
-        Surface(medal, 274, 274, Mint);
-        Surface(medal, 262, 262, new Color32(24, 47, 58, 255));
-        Label(medal, "Rank", rank, 0, 4, 225, 175, Mint, true);
+        Surface(medal, 302, 302, new Color32(111, 77, 139, 255));
+        Surface(medal, 297, 297, Ink);
+        Surface(medal, 274, 274, GosuPalette.Gold);
+        Surface(medal, 262, 262, new Color32(42, 24, 66, 255));
+        Label(medal, "Rank", rank, 0, 4, 225, 175, GosuPalette.Gold, true);
 
         Label(layout, "Score caption", "SCORE", 192, 189, 360, 24, Muted);
         points = Label(layout, "Score", "", 192, 111, 640, 105, Color.white, true);
         Label(layout, "Accuracy caption", "ACCURACY", 43, 13, 270, 22, Muted);
         Label(layout, "Combo caption", "MAX COMBO", 341, 13, 270, 22, Muted);
-        accuracy = Label(layout, "Accuracy", "", 43, -32, 270, 44, Mint);
-        combo = Label(layout, "MaxCombo", "", 341, -32, 270, 44, Mint);
+        accuracy = Label(layout, "Accuracy", "", 43, -32, 270, 44, Lilac);
+        combo = Label(layout, "MaxCombo", "", 341, -32, 270, 44, Lilac);
 
         var strip = Box(layout, "Judgments", 0, -172, 1110, 140);
-        Surface(strip, 1110, 140, new Color32(31, 44, 64, 230));
+        Surface(strip, 1110, 140, new Color32(49, 34, 72, 230));
         string[] names = { "Perfect", "Great", "Good", "OK", "Miss" };
         int[] counts = { stats.perfectHits, stats.greatHits, stats.goodHits, stats.okHits, stats.misses };
         for (int i = 0; i < names.Length; i++)
         {
             float x = (i - 2) * 207;
-            Color32 tint = i == 0 ? Mint : i == 4 ? new Color32(255, 127, 158, 255) : Muted;
+            Color32 tint = i == 0 ? GosuPalette.Gold : i == 4 ? GosuPalette.Rose : Muted;
             Label(strip, names[i] + " caption", names[i], x, 26, 188, 24, tint);
             Label(strip, names[i], counts[i].ToString(), x, -19, 188, 42, Color.white);
         }

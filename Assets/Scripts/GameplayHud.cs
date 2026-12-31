@@ -4,10 +4,10 @@ using UnityEngine.UI;
 
 public sealed class GameplayHud : MonoBehaviour
 {
-    static readonly Color32 Mint = new Color32(127, 255, 212, 255);
-    static readonly Color32 Rose = new Color32(255, 114, 156, 255);
-    static readonly Color32 Quiet = new Color32(168, 193, 214, 255);
-    static readonly Color32 Rail = new Color32(44, 63, 85, 255);
+    static readonly Color32 Lilac = GosuPalette.Lilac;
+    static readonly Color32 Rose = GosuPalette.Rose;
+    static readonly Color32 Quiet = GosuPalette.Muted;
+    static readonly Color32 Rail = new Color32(80, 60, 110, 255);
     static readonly Vector2 Left = new Vector2(0, 1);
     static readonly Vector2 Right = Vector2.one;
     static readonly Vector2 Bottom = new Vector2(.5f, 0);
@@ -87,30 +87,30 @@ public sealed class GameplayHud : MonoBehaviour
         var track = System.Array.Find(catalog.tracks, t => t.clip == clip);
         Backdrop(Camera.main);
 
-        cross = Pill(root, "Health", Left, 76, -73, 36, 12, Mint);
-        stem = Pill(root, "Health", Left, 76, -73, 36, 12, Mint);
+        cross = Pill(root, "Health", Left, 76, -73, 36, 12, Lilac);
+        stem = Pill(root, "Health", Left, 76, -73, 36, 12, Lilac);
         stem.rectTransform.localRotation = Quaternion.Euler(0, 0, 90);
         for (int i = 0; i < segments.Length; i++)
-            segments[i] = Pill(root, "Life", Left, 125 + 36 * i, -73, 31, 17, Mint);
-        health = Label("100%", Left, 527, -73, 95, 27, Mint, TextAlignmentOptions.Left);
+            segments[i] = Pill(root, "Life", Left, 125 + 36 * i, -73, 31, 17, Lilac);
+        health = Label("100%", Left, 527, -73, 95, 27, Lilac, TextAlignmentOptions.Left);
         Label("00000000", Right, -264, -72, 410, 66, Color.white, TextAlignmentOptions.Right, game.scoreText);
-        Label("100.00%", Right, -185, -132, 250, 34, Mint, TextAlignmentOptions.Right, game.accuracyText);
+        Label("100.00%", Right, -185, -132, 250, 34, Lilac, TextAlignmentOptions.Right, game.accuracyText);
 
-        Label("0x", Bottom, 0, 154, 460, 82, Mint, TextAlignmentOptions.Center, game.comboText, true);
+        Label("0x", Bottom, 0, 154, 460, 82, GosuPalette.Gold, TextAlignmentOptions.Center, game.comboText, true);
         comboCaption = Label("C O M B O", Bottom, 0, 96, 330, 22, Quiet, TextAlignmentOptions.Center);
         Label(track?.title ?? clip.name, Vector2.zero, 320, 83, 520, 29, Color.white, TextAlignmentOptions.Left);
         Label(SongCatalog.Level + "   /   Esc to pause", Vector2.zero, 320, 120, 520, 22, Quiet, TextAlignmentOptions.Left);
         clock = Label("", Vector2.right, -212, 83, 304, 26, Quiet, TextAlignmentOptions.Right);
         timeline = Pill(root, "Song timeline", Bottom, 0, 43, 100, 8, Rail).rectTransform;
         var start = new Vector2(0, .5f);
-        progress = Pill(timeline, "Elapsed", start, 0, 0, 8, 8, Mint).rectTransform;
+        progress = Pill(timeline, "Elapsed", start, 0, 0, 8, 8, Lilac).rectTransform;
         cursor = Pill(timeline, "Playhead", start, 0, 0, 16, 16, Color.white).rectTransform;
     }
 
     static void Backdrop(Camera camera)
     {
         camera.clearFlags = CameraClearFlags.SolidColor;
-        camera.backgroundColor = new Color32(12, 17, 31, 255);
+        camera.backgroundColor = GosuPalette.Night;
         // Use the menu's orbit field behind the note plane, dimmed for contrast.
         var obj = new GameObject("Playfield", typeof(RectTransform), typeof(Canvas));
         var canvas = obj.GetComponent<Canvas>();
@@ -135,7 +135,7 @@ public sealed class GameplayHud : MonoBehaviour
         if (!root || !song) return;
         float target = Mathf.Clamp01(game.currentHP / Mathf.Max(1, game.maxHP));
         shownHp = Mathf.MoveTowards(shownHp, target, Time.deltaTime * 1.8f);
-        Color tint = Color.Lerp(Rose, Mint, Mathf.InverseLerp(.25f, .5f, shownHp));
+        Color tint = Color.Lerp(Rose, Lilac, Mathf.InverseLerp(.25f, .5f, shownHp));
         for (int i = 0; i < segments.Length; i++)
             segments[i].color = Color.Lerp(Rail, tint, Mathf.Clamp01(shownHp * 10 - i));
         cross.color = stem.color = health.color = tint;
@@ -153,8 +153,8 @@ public sealed class GameplayHud : MonoBehaviour
         }
         pulse = Mathf.MoveTowards(pulse, 0, Time.deltaTime * 4);
         game.comboText.rectTransform.localScale = Vector3.one * (1 + .21f * pulse * pulse);
-        game.comboText.color = Color.Lerp(lastCombo == 0 ? Quiet : Mint, lastCombo == 0 ? Rose : Color.white, pulse);
-        comboCaption.color = Color.Lerp(Quiet, Mint, pulse);
+        game.comboText.color = Color.Lerp(lastCombo == 0 ? Quiet : GosuPalette.Gold, lastCombo == 0 ? Rose : Color.white, pulse);
+        comboCaption.color = Color.Lerp(Quiet, Lilac, pulse);
 
         float width = Mathf.Max(8, root.rect.width - 120);
         timeline.sizeDelta = new Vector2(width, 8);

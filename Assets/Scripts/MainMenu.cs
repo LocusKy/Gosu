@@ -8,8 +8,8 @@ using UnityEngine.UI;
 
 public class MainMenu : MonoBehaviour
 {
-    static readonly Color32 Mint = new Color32(127, 255, 212, 255);
-    static readonly Color32 Navy = new Color32(16, 21, 34, 255);
+    static readonly Color32 Lilac = GosuPalette.Lilac;
+    static readonly Color32 Ink = GosuPalette.Ink;
     CanvasGroup group;
     RectTransform content;
     RectTransform[] bars;
@@ -82,13 +82,13 @@ public class MainMenu : MonoBehaviour
         title.alignment = TextAlignmentOptions.Center;
         title.fontSize = 206;
         title.characterSpacing = -3;
-        title.color = Mint;
+        title.color = Lilac;
         title.raycastTarget = false;
         var depth = Instantiate(title, content);
         depth.name = "Wordmark depth";
         depth.transform.SetAsFirstSibling();
         depth.rectTransform.anchoredPosition += Vector2.down * 8;
-        depth.color = new Color32(32, 113, 109, 255);
+        depth.color = new Color32(92, 54, 138, 255);
 
         bars = new RectTransform[9];
         for (int i = 0; i < bars.Length; i++)
@@ -96,7 +96,7 @@ public class MainMenu : MonoBehaviour
             var bar = Rect("Pulse", content, 7, 42, 291);
             bar.anchoredPosition += Vector2.right * ((i - 4) * 15);
             var image = bar.gameObject.AddComponent<Image>();
-            image.color = Mint;
+            image.color = GosuPalette.Gold;
             image.raycastTarget = false;
             bars[i] = bar;
         }
@@ -159,7 +159,7 @@ public class MainMenu : MonoBehaviour
         button.image.color = Color.clear;
         button.image.raycastTarget = false;
         label.fontSize = primary ? 42 : 31;
-        label.color = primary ? Navy : new Color32(211, 227, 240, 255);
+        label.color = primary ? Ink : new Color32(244, 235, 255, 255);
         label.alignment = TextAlignmentOptions.Center;
         label.raycastTarget = false;
         var face = Rect("Surface", rect, rect.sizeDelta.x, rect.sizeDelta.y, 0);

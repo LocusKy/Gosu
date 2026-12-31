@@ -25,9 +25,9 @@ internal sealed class SliderPath
         target.position = End;
         var marker = target.gameObject.AddComponent<SpriteRenderer>();
         marker.sprite = NoteSkin.Outline;
-        marker.color = new Color32(143, 226, 255, 255);
+        marker.color = GosuPalette.Gold;
         target.localScale = Vector3.one * .86f;
-        rail = Line("Slider rail", .72f, new Color32(35, 89, 106, 255), -4);
+        rail = Line("Slider rail", .72f, new Color32(79, 47, 118, 255), -4);
         Line("Slider guide", .065f, marker.color, -3);
     }
 
@@ -50,7 +50,7 @@ internal sealed class SliderPath
     public void Begin(ButtonControl button)
     {
         held = button;
-        rail.startColor = rail.endColor = new Color32(42, 159, 151, 255);
+        rail.startColor = rail.endColor = new Color32(158, 103, 217, 255);
     }
 
     public bool Follow(float elapsed)
