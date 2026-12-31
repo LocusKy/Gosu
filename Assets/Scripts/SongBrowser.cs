@@ -80,7 +80,8 @@ public sealed class SongBrowser : MonoBehaviour
     RectTransform thumb;
     GameObject previewPage, recordsPage;
     TextMeshProUGUI recordsHeading, recordsTrack;
-    readonly MenuSurface[] pages = new MenuSurface[3];
+    readonly Button[] pages = new Button[3];
+    RectTransform underline;
     const float Pitch = 111;
 
     void Page(int index)
@@ -88,11 +89,10 @@ public sealed class SongBrowser : MonoBehaviour
         previewPage.SetActive(index == 0);
         recordsPage.SetActive(index != 0);
         recordsHeading.text = pages[index].name;
+        underline.anchoredPosition = new Vector2(((RectTransform)pages[index].transform).anchoredPosition.x,359);
+        cover.canvasRenderer.SetAlpha(index == 0 ? 1f : .25f);
         for (int i = 0; i < pages.Length; i++)
-        {
-            pages[i].Init(i == index);
-            pages[i].GetComponentInChildren<TextMeshProUGUI>().color = i == index ? (Color)Ink : Color.white;
-        }
+            pages[i].GetComponentInChildren<TextMeshProUGUI>().color = i == index ? GosuPalette.Gold : Muted;
     }
 
     void BuildScroll()
@@ -161,41 +161,44 @@ public sealed class SongBrowser : MonoBehaviour
         goBack = back;
         startSong = play;
         listen = preview;
+        cover = Box(transform,"Album backdrop",0,0,0,0).gameObject.AddComponent<SongArtwork>();
+        cover.AsBackdrop();
         layout = Box(transform,"Library",0,0,1600,940);
         source = GetComponent<AudioSource>();
         var gold = GosuPalette.Gold;
         var panel = new Color32(42,28,62,237);
         var exit = Control("Back",-685,389,146,60,false,back);
         Text(exit.transform,"Back",0,0,124,26,Color.white);
-        Text(layout,"Song select",-350,394,448,65,Lilac,true,heading);
         Text(layout,$"{catalog.tracks.Length:00}   TRACKS",92,389,200,23,gold,true);
         Text(layout,"SORT BY",282,389,130,19,Muted);
         sorting = Text(Control("Sort",444,389,179,55,false,Sort).transform,"Catalog",0,0,156,23,Color.white);
         var random = Control("Random",654,389,188,55,false,()=>Step(Random.Range(1,order.Length)));
         Text(random.transform,"Random",0,0,165,23,gold);
-        Panel(0,333,1510,2,panel);
-        Panel(-437,36,636,560,panel);
+        Panel(360,333,790,2,panel);
         string[] names = { "Preview", "Leaderboard", "Personal plays" };
         for (int i=0;i<pages.Length;i++)
         {
             int tab = i;
-            var button = pages[i] = Control(names[i],-640+i*203,269,192,50,false,()=>Page(tab));
-            Text(button.transform,names[i],0,0,182,21,Color.white);
+            var obj = Box(layout,names[i],-520+i*173,389,171,58).gameObject;
+            var hit = obj.AddComponent<Image>();
+            hit.color = Color.clear;
+            var button = pages[i] = obj.AddComponent<Button>();
+            button.targetGraphic = hit;
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            button.onClick.AddListener(()=>Page(tab));
+            Text(obj.transform,names[i],0,0,163,22,Color.white);
         }
-
+        underline = Box(layout,"Active tab",0,359,78,3);
+        underline.gameObject.AddComponent<Image>().color = gold;
         var previewRoot = Box(layout,"Preview page",0,0,0,0);
         previewPage = previewRoot.gameObject;
-        var frame = Box(previewRoot,"Sleeve",-586,71,294,294);
-        cover = Box(frame,"Jacket",0,0,294,294).gameObject.AddComponent<SongArtwork>();
-        previewNumber = Text(previewRoot,"",-278,188,250,20,gold,true);
-        title = Text(previewRoot,"",-278,122,254,36,Color.white,true,heading);
-        title.textWrappingMode = TextWrappingModes.Normal;
-        title.rectTransform.sizeDelta = new Vector2(254,85);
-        artist = Text(previewRoot,"",-278,52,254,23,Muted,true);
-        length = Text(previewRoot,"",-278,9,254,24,gold,true);
+        previewNumber = Text(previewRoot,"",-661,294,190,20,gold,true);
+        length = Text(previewRoot,"",-467,294,176,22,Color.white,true);
+        title = Text(previewRoot,"",-423,-75,668,69,Color.white,true,heading);
+        artist = Text(previewRoot,"",-423,-139,668,30,Lilac,true);
         for(int i=0;i<bars.Length;i++)
         {
-            bars[i] = Box(previewRoot,"Audio level",-399+i*10,-46,6,9);
+            bars[i] = Box(previewRoot,"Audio level",-754+i*8,-7,4,8);
             var image = bars[i].gameObject.AddComponent<Image>();
             image.color = gold;
             image.raycastTarget = false;
@@ -206,10 +209,8 @@ public sealed class SongBrowser : MonoBehaviour
         recordsHeading = Text(records,"",-437,80,540,49,Color.white,false,heading);
         Text(records,"Coming soon",-437,13,540,24,Muted);
         Page(0);
-        Panel(-437,-110,582,2,new Color32(81,58,108,255));
-        Text(layout,"PLAYER STATS",-586,-146,290,19,Lilac,true);
-        Text(layout,"Progression",-586,-198,290,29,Color.white,true,heading);
-        Text(layout,"Coming soon",-233,-198,180,21,Muted);
+        Text(layout,"PROGRESSION",-660,-223,192,18,Muted,true);
+        Text(layout,"Coming soon",-489,-223,158,19,Lilac,true);
         rows = new MenuSurface[catalog.tracks.Length];
         order = new int[rows.Length];
         BuildScroll();
@@ -228,8 +229,6 @@ public sealed class SongBrowser : MonoBehaviour
         }
         Panel(0,-274,1510,2,panel);
         Text(layout,"Difficulty",-653,-348,204,34,Lilac,true,heading);
-        Text(layout,$"{GosuSettings.Current.first} / {GosuSettings.Current.second} or click",157,-330,370,25,Color.white);
-        Text(layout,"Hold and follow sliders",157,-366,370,21,Muted);
         for (int i = 0; i < levels.Length; i++)
         {
             int choice = i;
@@ -239,7 +238,8 @@ public sealed class SongBrowser : MonoBehaviour
         SetLevel((int)SongCatalog.Level);
         var launch = Control("Play", 568, -348, 348, 86, true, () => startSong(current));
         Text(launch.transform, "Play", 0, 0, 210, 37, Ink);
-        Text(layout, "Up / Down    Song        Left / Right    Difficulty        Enter    Play        Esc    Back", 0, -438, 1290, 22, Muted);
+        Text(layout, "Up / Down   Song      Left / Right   Difficulty", -403, -429, 700, 19, Muted, true);
+        Text(layout, "Enter   Play      Esc   Back", 570, -429, 380, 19, Muted);
         Select(Mathf.Clamp(initialTrack, 0, rows.Length - 1));
     }
 
@@ -264,8 +264,8 @@ public sealed class SongBrowser : MonoBehaviour
         artist.text = track.artist;
         cover.Show(track);
         recordsTrack.text = track.title;
-        length.text = Length(index);
-        previewNumber.text = $"PREVIEW   /   {index+1:00}";
+        length.text = "Length   " + Length(index);
+        previewNumber.text = $"TRACK   {index+1:00} / {rows.Length:00}";
         Position();
         for (int i = 0; i < rows.Length; i++)
         {
