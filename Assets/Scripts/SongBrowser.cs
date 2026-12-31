@@ -76,13 +76,57 @@ public sealed class SongBrowser : MonoBehaviour
     readonly float[] spectrum = new float[128];
     readonly RectTransform[] bars = new RectTransform[24];
 
+    ScrollRect scroll;
+    RectTransform thumb;
+    GameObject previewPage, recordsPage;
+    TextMeshProUGUI recordsHeading, recordsTrack;
+    readonly MenuSurface[] pages = new MenuSurface[3];
+    const float Pitch = 111;
+
+    void Page(int index)
+    {
+        previewPage.SetActive(index == 0);
+        recordsPage.SetActive(index != 0);
+        recordsHeading.text = pages[index].name;
+        for (int i = 0; i < pages.Length; i++)
+        {
+            pages[i].Init(i == index);
+            pages[i].GetComponentInChildren<TextMeshProUGUI>().color = i == index ? (Color)Ink : Color.white;
+        }
+    }
+
+    void BuildScroll()
+    {
+        var viewport = Box(layout,"Track viewport",342,36,866,560);
+        viewport.gameObject.AddComponent<Image>().color = Color.clear;
+        viewport.gameObject.AddComponent<RectMask2D>();
+        scroll = viewport.gameObject.AddComponent<ScrollRect>();
+        scroll.horizontal = false;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = Pitch;
+        scroll.viewport = viewport;
+        var list = Box(viewport,"Tracks",0,0,866,Mathf.Max(560,order.Length*Pitch+5));
+        list.anchorMin = list.anchorMax = list.pivot = new Vector2(.5f,1);
+        list.anchoredPosition = Vector2.zero;
+        scroll.content = list;
+        Panel(787,36,5,560,Ink);
+        thumb = Box(layout,"Scroll position",787,36,5,560*560/list.sizeDelta.y);
+        var indicator = thumb.gameObject.AddComponent<Image>();
+        indicator.color = Lilac;
+        indicator.raycastTarget = false;
+    }
+
     void Position()
     {
         for(int i=0;i<order.Length;i++)
         {
             int id = order[i];
-            rows[id].rectTransform.anchoredPosition = new Vector2(current==id ? 325 : 357,244-i*111);
+            rows[id].rectTransform.anchoredPosition = new Vector2(current==id ? -17 : 15,-58-i*Pitch);
         }
+        scroll.StopMovement();
+        float top = System.Array.IndexOf(order,current)*Pitch;
+        float offset = Mathf.Clamp(scroll.content.anchoredPosition.y,top+Pitch+5-560,top);
+        scroll.content.anchoredPosition = Vector2.up * Mathf.Clamp(offset,0,scroll.content.sizeDelta.y-560);
     }
 
     void Sort()
@@ -131,37 +175,53 @@ public sealed class SongBrowser : MonoBehaviour
         Text(random.transform,"Random",0,0,165,23,gold);
         Panel(0,333,1510,2,panel);
         Panel(-437,36,636,560,panel);
-        cover = Box(layout,"Jacket",-437,174,636,284).gameObject.AddComponent<SongArtwork>();
-        Panel(-640,274,188,43,Ink);
-        previewNumber = Text(layout,"",-640,274,177,19,gold);
-        title = Text(layout,"",-438,-8,586,45,Color.white,true,heading);
-        artist = Text(layout,"",-490,-56,480,25,Muted,true);
-        length = Text(layout,"",-193,-56,90,24,gold);
+        string[] names = { "Preview", "Leaderboard", "Personal plays" };
+        for (int i=0;i<pages.Length;i++)
+        {
+            int tab = i;
+            var button = pages[i] = Control(names[i],-640+i*203,269,192,50,false,()=>Page(tab));
+            Text(button.transform,names[i],0,0,182,21,Color.white);
+        }
+
+        var previewRoot = Box(layout,"Preview page",0,0,0,0);
+        previewPage = previewRoot.gameObject;
+        var frame = Box(previewRoot,"Sleeve",-586,71,294,294);
+        cover = Box(frame,"Jacket",0,0,294,294).gameObject.AddComponent<SongArtwork>();
+        previewNumber = Text(previewRoot,"",-278,188,250,20,gold,true);
+        title = Text(previewRoot,"",-278,122,254,36,Color.white,true,heading);
+        title.textWrappingMode = TextWrappingModes.Normal;
+        title.rectTransform.sizeDelta = new Vector2(254,85);
+        artist = Text(previewRoot,"",-278,52,254,23,Muted,true);
+        length = Text(previewRoot,"",-278,9,254,24,gold,true);
         for(int i=0;i<bars.Length;i++)
         {
-            bars[i] = Box(layout,"Audio level",-325+i*7,68,4,8);
+            bars[i] = Box(previewRoot,"Audio level",-399+i*10,-46,6,9);
             var image = bars[i].gameObject.AddComponent<Image>();
             image.color = gold;
             image.raycastTarget = false;
         }
-        Panel(-437,-96,582,2,new Color32(81,58,108,255));
-        Text(layout,"PLAYER STATS",-598,-131,264,19,Lilac,true);
-        Text(layout,"Coming soon",-227,-131,168,19,Muted);
-        string[] future = {"Personal best","Leaderboard","Progression"};
-        for(int i=0;i<3;i++)
-        {
-            float x = -636+i*199;
-            Panel(x,-193,184,60,Ink);
-            Text(layout,future[i],x,-193,168,21,Muted);
-        }
+        var records = Box(layout,"Records page",0,0,0,0);
+        recordsPage = records.gameObject;
+        recordsTrack = Text(records,"",-437,166,548,28,Lilac);
+        recordsHeading = Text(records,"",-437,80,540,49,Color.white,false,heading);
+        Text(records,"Coming soon",-437,13,540,24,Muted);
+        Page(0);
+        Panel(-437,-110,582,2,new Color32(81,58,108,255));
+        Text(layout,"PLAYER STATS",-586,-146,290,19,Lilac,true);
+        Text(layout,"Progression",-586,-198,290,29,Color.white,true,heading);
+        Text(layout,"Coming soon",-233,-198,180,21,Muted);
         rows = new MenuSurface[catalog.tracks.Length];
         order = new int[rows.Length];
+        BuildScroll();
         for(int i=0;i<rows.Length;i++)
         {
             int id = order[i] = i;
             var track = catalog.tracks[i];
             var row = rows[i] = Control(track.title,0,0,782,96,false,()=>Select(id));
-            Box(row.transform,"Cover",-293,0,107,72).gameObject.AddComponent<SongArtwork>().Show(i);
+            row.transform.SetParent(scroll.content,false);
+            row.rectTransform.anchorMin = row.rectTransform.anchorMax = new Vector2(.5f,1);
+            var sleeve = Box(row.transform,"Thumbnail",-293,0,92,76);
+            Box(sleeve,"Cover",0,0,0,0).gameObject.AddComponent<SongArtwork>().Show(track);
             Text(row.transform,track.title,20,15,469,32,Color.white,true,heading);
             Text(row.transform,track.artist,20,-19,469,21,Muted,true);
             Text(row.transform,Length(i),306,0,95,25,Muted);
@@ -202,7 +262,8 @@ public sealed class SongBrowser : MonoBehaviour
         var track = library.tracks[index];
         title.text = track.title;
         artist.text = track.artist;
-        cover.Show(index);
+        cover.Show(track);
+        recordsTrack.text = track.title;
         length.text = Length(index);
         previewNumber.text = $"PREVIEW   /   {index+1:00}";
         Position();
@@ -229,8 +290,10 @@ public sealed class SongBrowser : MonoBehaviour
             float level = GosuSettings.Current.reduced ? .25f : Mathf.Clamp01(Mathf.Sqrt(spectrum[i+1])*5);
             bars[i].localScale = new Vector3(1,.6f+4*level,1);
         }
+        float fraction = scroll.content.anchoredPosition.y / scroll.content.sizeDelta.y;
+        thumb.anchoredPosition = new Vector2(787,316-thumb.sizeDelta.y*.5f-560*fraction);
         var active = rows[current].rectTransform;
-        active.anchoredPosition = new Vector2(325+32*Mathf.Exp(-12*age),active.anchoredPosition.y);
+        active.anchoredPosition = new Vector2(-17+32*Mathf.Exp(-12*age),active.anchoredPosition.y);
         var key = Keyboard.current;
         if (key == null || opened == Time.frameCount) return;
         if (key.escapeKey.wasPressedThisFrame) goBack();
