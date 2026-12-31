@@ -4,6 +4,7 @@ using UnityEngine.UI;
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance;
+    SongManager song;
     public TextMeshProUGUI scoreText;
     public TextMeshProUGUI comboText;
     public JudgmentUI judgmentPrefab;
@@ -119,12 +120,14 @@ public void ChangeHP(float amount)
         0f,
         maxHP
     );
+    if (currentHP <= 0 && song) song.Fail();
 
 
 }
 
     void Start()
     {
-        gameObject.AddComponent<GameplayHud>().Build(this, FindAnyObjectByType<SongManager>());
+        song = FindAnyObjectByType<SongManager>();
+        gameObject.AddComponent<GameplayHud>().Build(this, song);
     }
 }

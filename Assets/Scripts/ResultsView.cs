@@ -61,6 +61,39 @@ public sealed class ResultsView : MonoBehaviour
         return button;
     }
 
+    bool failed;
+    Texture2D clockTexture;
+
+    void OnDestroy()
+    {
+        if (clockTexture) Destroy(clockTexture);
+    }
+
+    internal void BuildFailure(TMP_FontAsset heading, TMP_FontAsset body, System.Action retry, System.Action back)
+    {
+        failed = true;
+        display = heading;
+        regular = body;
+        layout = Box(transform, "Clock", 0, 0, 1366, 768);
+        Resize();
+        var art = Box(layout, "Clock artwork", 0, 0, 1366, 768).gameObject.AddComponent<RawImage>();
+        clockTexture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+        clockTexture.wrapMode = TextureWrapMode.Clamp;
+        clockTexture.LoadImage(Resources.Load<TextAsset>("GosuClock").bytes, true);
+        art.texture = clockTexture;
+        art.raycastTarget = false;
+        var crest = Box(layout, "Title plaque", 0, 319, 320, 104);
+        Surface(crest, 320, 104, GosuPalette.Gold);
+        Surface(crest, 316, 100, Ink);
+        Label(crest, "Heading", "Failed", 0, 3, 280, 76, Lilac, true);
+        var first = Control("Retry", 0, 222, true, retry);
+        var second = Control("Back", 0, 202, false, back);
+        first.GetComponent<RectTransform>().anchoredPosition = Vector2.up * 18;
+        second.GetComponent<RectTransform>().anchoredPosition = Vector2.down * 91;
+        Link(first, second, second);
+        Link(second, first, first);
+    }
+
     public void Build(TMP_FontAsset heading, TMP_FontAsset body, string trackTitle, GameManager stats,
         string rank, System.Action retry, System.Action songs, System.Action home)
     {
@@ -130,12 +163,17 @@ public sealed class ResultsView : MonoBehaviour
     void Resize()
     {
         var size = ((RectTransform)transform).rect.size;
+        if (failed)
+        {
+            layout.localScale = Vector3.one * Mathf.Min(size.x / 900, size.y / 768);
+            return;
+        }
         layout.localScale = Vector3.one * Mathf.Min(1, Mathf.Min(size.x / 1260, size.y / 890));
     }
 
     IEnumerator Reveal(int score, float percent, int maxCombo)
     {
-        for (float t = 0; t < 1; t += Time.unscaledDeltaTime / .75f)
+        for (float t = GosuSettings.Current.reduced ? 1 : 0; t < 1; t += Time.unscaledDeltaTime / .75f)
         {
             float ease = 1 - Mathf.Pow(1 - t, 3);
             points.text = Mathf.RoundToInt(score * ease).ToString("D8");

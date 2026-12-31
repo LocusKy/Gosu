@@ -18,7 +18,7 @@ public sealed class MenuFeedback : MonoBehaviour, IPointerEnterHandler, IPointer
     void Update()
     {
         surface.SetHighlight(hovered || focused);
-        float target = pressed ? .96f : hovered ? 1.055f : focused ? 1.025f : 1f;
+        float target = GosuSettings.Current.reduced ? 1 : pressed ? .96f : hovered ? 1.055f : focused ? 1.025f : 1f;
         transform.localScale = Vector3.Lerp(transform.localScale, Vector3.one * target,
             1 - Mathf.Exp(-24 * Time.unscaledDeltaTime));
     }

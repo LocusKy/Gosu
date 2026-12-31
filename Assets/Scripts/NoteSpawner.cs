@@ -16,14 +16,22 @@ public class NoteSpawner : MonoBehaviour
     Camera playCamera;
     int next;
 
-    void Awake()
+    void Awake() => Bind();
+
+    internal void Bind()
     {
+        bool active = tap != null && tap.enabled;
+        tap?.Dispose();
+        presses.Clear();
         // PassThrough preserves quick alternating presses even if another key is held.
         tap = new InputAction("Hit", InputActionType.PassThrough);
         tap.AddBinding("<Mouse>/leftButton");
-        tap.AddBinding("<Keyboard>/q");
-        tap.AddBinding("<Keyboard>/w");
+        var prefs = GosuSettings.Current;
+        string PathFor(Key key) => "<Keyboard>/" + (Keyboard.current?[key].name ?? key.ToString());
+        tap.AddBinding(PathFor(prefs.first));
+        tap.AddBinding(PathFor(prefs.second));
         tap.performed += OnTap;
+        if (active) tap.Enable();
     }
 
     void OnEnable() => tap.Enable();
@@ -41,7 +49,7 @@ public class NoteSpawner : MonoBehaviour
         if (!(context.control is ButtonControl button) || !button.isPressed) return;
         var mouse = button.device as Mouse ?? Mouse.current;
         if (mouse == null) return;
-        if (!songManager || songManager.Paused) return;
+        if (!songManager || songManager.Finished || songManager.Paused) return;
         presses.Enqueue((mouse.position.ReadValue(), context.time, button));
     }
 
@@ -60,7 +68,7 @@ public class NoteSpawner : MonoBehaviour
 
     void Update()
     {
-        if (songManager.Paused || songManager.Chart == null || AudioSettings.dspTime < songManager.songStartDSPTime)
+        if (songManager.Finished || songManager.Paused || songManager.Chart == null || AudioSettings.dspTime < songManager.songStartDSPTime)
         {
             presses.Clear();
             return;
@@ -68,7 +76,7 @@ public class NoteSpawner : MonoBehaviour
 
         activeNotes.RemoveAll(note => !note);
         if (!playCamera) playCamera = Camera.main;
-        if (songManager.audioSource.isPlaying) SpawnDueBeats();
+        SpawnDueBeats();
         // Keep accepting late hits on the last notes after playback stops.
         if (presses.Count > 0) ProcessPresses();
     }
@@ -77,7 +85,7 @@ public class NoteSpawner : MonoBehaviour
     {
         // Input timestamps use realtime, not DSP time. Subtract the event's age
         // from the audio clock instead of grading at the end of the render frame.
-        double dspElapsed = AudioSettings.dspTime - songManager.songStartDSPTime;
+        double dspElapsed = songManager.ChartTime;
         double now = Time.realtimeSinceStartupAsDouble;
         var plane = new Plane(Vector3.forward, Vector3.zero);
         while (presses.Count > 0)
@@ -103,7 +111,7 @@ public class NoteSpawner : MonoBehaviour
             var note = Instantiate(notePrefab, item.head, Quaternion.identity).GetComponent<Note>();
             note.isFakeNote = item.fake;
             note.Initialize(songManager, item.time);
-            if (item.duration > 0) note.AddSlider(item.tail, item.duration);
+            if (item.duration > 0) note.AddSlider(item.tail, item.duration, item.returns);
             activeNotes.Add(note);
         }
     }

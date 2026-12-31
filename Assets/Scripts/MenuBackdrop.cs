@@ -38,7 +38,7 @@ public sealed class MenuBackdrop : MaskableGraphic
         mesh.AddTriangle(0, 1, 2);
         mesh.AddTriangle(0, 2, 3);
 
-        float time = Time.unscaledTime;
+        float time = GosuSettings.Current.reduced ? 0 : Time.unscaledTime;
         Vector2 left = r.min + new Vector2(102, 235) * unit;
         Vector2 right = r.max - new Vector2(118, 212) * unit;
         Glow(mesh, left, 775 * unit, Violet, .21f);

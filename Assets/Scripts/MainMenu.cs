@@ -129,6 +129,12 @@ public class MainMenu : MonoBehaviour
         quitLabel.text = "Quit";
         Style(quit, quitLabel, false);
         quit.onClick.AddListener(Quit);
+        var settings = Instantiate(quit, content);
+        settings.name = "Settings";
+        settings.GetComponentInChildren<TextMeshProUGUI>().text = "Settings";
+        settings.onClick = new Button.ButtonClickedEvent();
+        settings.onClick.AddListener(() => SettingsPanel.Open(content.gameObject, bodyFont));
+        quitRect.anchoredPosition = Vector2.down * 304;
 
         var events = EventSystem.current;
         if (events)
@@ -176,7 +182,7 @@ public class MainMenu : MonoBehaviour
         for (int i = 0; i < bars.Length; i++)
         {
             float envelope = 1 - Mathf.Abs(i - 4) / 5f;
-            float wave = Mathf.Sin(Time.unscaledTime * 4 + i * 1.4f);
+            float wave = GosuSettings.Current.reduced ? 0 : Mathf.Sin(Time.unscaledTime * 4 + i * 1.4f);
             bars[i].localScale = new Vector3(1, .2f + envelope * (.72f + wave * .42f), 1);
         }
     }
@@ -262,7 +268,7 @@ public class MainMenu : MonoBehaviour
             preview.Play();
             for (float t = 0; t < duration; t += Time.unscaledDeltaTime)
             {
-                preview.volume = .35f * Mathf.Clamp01(Mathf.Min(t / .25f, (duration - t) / .55f));
+                preview.volume = .35f * GosuSettings.Current.music / 100f * Mathf.Clamp01(Mathf.Min(t / .25f, (duration - t) / .55f));
                 yield return null;
             }
             preview.volume = 0;

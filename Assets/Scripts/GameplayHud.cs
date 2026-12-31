@@ -16,7 +16,7 @@ public sealed class GameplayHud : MonoBehaviour
     SongManager song;
     TMP_FontAsset body, display;
     RectTransform root, timeline, progress, cursor;
-    TextMeshProUGUI clock, health, comboCaption;
+    TextMeshProUGUI clock, health, comboCaption, rank;
     MenuSurface cross, stem;
     int lastSecond = -1, lastCombo, healthNumber = -1;
     float shownHp = 1, pulse, duration;
@@ -96,6 +96,7 @@ public sealed class GameplayHud : MonoBehaviour
         Label("00000000", Right, -264, -72, 410, 66, Color.white, TextAlignmentOptions.Right, game.scoreText);
         Label("100.00%", Right, -185, -132, 250, 34, Lilac, TextAlignmentOptions.Right, game.accuracyText);
 
+        rank = Label("S", Right, -185, -187, 250, 46, GosuPalette.Gold, TextAlignmentOptions.Right, null, true);
         Label("0x", Bottom, 0, 154, 460, 82, GosuPalette.Gold, TextAlignmentOptions.Center, game.comboText, true);
         comboCaption = Label("C O M B O", Bottom, 0, 96, 330, 22, Quiet, TextAlignmentOptions.Center);
         Label(track?.title ?? clip.name, Vector2.zero, 320, 83, 520, 29, Color.white, TextAlignmentOptions.Left);
@@ -133,6 +134,8 @@ public sealed class GameplayHud : MonoBehaviour
     void LateUpdate()
     {
         if (!root || !song) return;
+        string grade = ResultsFlow.Rank(game.CalculateAccuracy());
+        if (rank.text != grade) rank.text = grade;
         float target = Mathf.Clamp01(game.currentHP / Mathf.Max(1, game.maxHP));
         shownHp = Mathf.MoveTowards(shownHp, target, Time.deltaTime * 1.8f);
         Color tint = Color.Lerp(Rose, Lilac, Mathf.InverseLerp(.25f, .5f, shownHp));
@@ -148,7 +151,7 @@ public sealed class GameplayHud : MonoBehaviour
 
         if (lastCombo != game.combo)
         {
-            pulse = 1;
+            pulse = GosuSettings.Current.reduced ? 0 : 1;
             lastCombo = game.combo;
         }
         pulse = Mathf.MoveTowards(pulse, 0, Time.deltaTime * 4);

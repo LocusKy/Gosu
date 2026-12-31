@@ -8,12 +8,11 @@ public sealed class SongBrowser : MonoBehaviour
     static readonly Color32 Lilac = GosuPalette.Lilac;
     static readonly Color32 Ink = GosuPalette.Ink;
     static readonly Color32 Muted = GosuPalette.Muted;
-    readonly Color32[] inks = { Lilac, GosuPalette.Gold, new Color32(243, 163, 217, 255) };
     TMP_FontAsset font;
-    RectTransform layout, record;
+    RectTransform layout;
     MenuSurface[] rows;
     readonly MenuSurface[] levels = new MenuSurface[3];
-    MenuSurface label, rim;
+
     TextMeshProUGUI title, artist;
     SongCatalog library;
     System.Action goBack;
@@ -62,13 +61,53 @@ public sealed class SongBrowser : MonoBehaviour
         return surface;
     }
 
-    static MenuSurface Disc(Transform parent, float diameter, Color color, float x = 0, float y = 0)
+    void Panel(float x,float y,float w,float h,Color tint)
     {
-        var circle = Box(parent, "Groove", x, y, diameter, diameter).gameObject.AddComponent<MenuSurface>();
-        circle.color = color;
-        circle.raycastTarget = false;
-        return circle;
+        var image = Box(layout,"Panel",x,y,w,h).gameObject.AddComponent<Image>();
+        image.color = tint;
+        image.raycastTarget = false;
     }
+
+    SongArtwork cover;
+    TextMeshProUGUI sorting, length, previewNumber;
+    int[] order;
+    int mode;
+    AudioSource source;
+    readonly float[] spectrum = new float[128];
+    readonly RectTransform[] bars = new RectTransform[24];
+
+    void Position()
+    {
+        for(int i=0;i<order.Length;i++)
+        {
+            int id = order[i];
+            rows[id].rectTransform.anchoredPosition = new Vector2(current==id ? 325 : 357,244-i*111);
+        }
+    }
+
+    void Sort()
+    {
+        mode = (mode+1)%4;
+        sorting.text = new[] {"Catalog","Title","Artist","Length"}[mode];
+        System.Array.Sort(order,(a,b) =>
+        {
+            var x = library.tracks[a];
+            var y = library.tracks[b];
+            return mode switch
+            {
+                1 => string.CompareOrdinal(x.title,y.title),
+                2 => string.CompareOrdinal(x.artist,y.artist),
+                3 => Seconds(a).CompareTo(Seconds(b)),
+                _ => a.CompareTo(b)
+            };
+        });
+        Position();
+    }
+
+    void Step(int delta) => Select(order[(System.Array.IndexOf(order,current)+delta+order.Length)%order.Length]);
+
+    int Seconds(int i) => library.tracks[i].clip ? Mathf.RoundToInt(library.tracks[i].clip.length) : 0;
+    string Length(int i) => $"{Seconds(i)/60}:{Seconds(i)%60:00}";
 
     public void Build(TMP_FontAsset heading, TMP_FontAsset body, SongCatalog catalog,
         System.Action back, System.Action<int> play, System.Action<int> preview, int initialTrack = 0)
@@ -78,51 +117,69 @@ public sealed class SongBrowser : MonoBehaviour
         goBack = back;
         startSong = play;
         listen = preview;
-        layout = Box(transform, "Library", 0, 0, 1440, 860);
-        var exit = Control("Back", -575, 325, 170, 64, false, back);
-        Text(exit.transform, "Back", 0, 0, 140, 27, Color.white);
-        Text(layout, "Song select", 0, 325, 620, 76, Lilac, false, heading);
-        Text(layout, "TRACKS   /   " + catalog.tracks.Length.ToString("00"), 293, 229, 688, 22, Muted, true);
-
-        record = Box(layout, "Vinyl", -395, 44, 360, 360);
-        rim = Disc(record, 360, Lilac);
-        Disc(record, 354, Ink);
-        for (int i = 0; i < 9; i++)
+        layout = Box(transform,"Library",0,0,1600,940);
+        source = GetComponent<AudioSource>();
+        var gold = GosuPalette.Gold;
+        var panel = new Color32(42,28,62,237);
+        var exit = Control("Back",-685,389,146,60,false,back);
+        Text(exit.transform,"Back",0,0,124,26,Color.white);
+        Text(layout,"Song select",-350,394,448,65,Lilac,true,heading);
+        Text(layout,$"{catalog.tracks.Length:00}   TRACKS",92,389,200,23,gold,true);
+        Text(layout,"SORT BY",282,389,130,19,Muted);
+        sorting = Text(Control("Sort",444,389,179,55,false,Sort).transform,"Catalog",0,0,156,23,Color.white);
+        var random = Control("Random",654,389,188,55,false,()=>Step(Random.Range(1,order.Length)));
+        Text(random.transform,"Random",0,0,165,23,gold);
+        Panel(0,333,1510,2,panel);
+        Panel(-437,36,636,560,panel);
+        cover = Box(layout,"Jacket",-437,174,636,284).gameObject.AddComponent<SongArtwork>();
+        Panel(-640,274,188,43,Ink);
+        previewNumber = Text(layout,"",-640,274,177,19,gold);
+        title = Text(layout,"",-438,-8,586,45,Color.white,true,heading);
+        artist = Text(layout,"",-490,-56,480,25,Muted,true);
+        length = Text(layout,"",-193,-56,90,24,gold);
+        for(int i=0;i<bars.Length;i++)
         {
-            Disc(record, 330 - i * 19, new Color32(66, 45, 93, 255));
-            Disc(record, 327 - i * 19, Ink);
+            bars[i] = Box(layout,"Audio level",-325+i*7,68,4,8);
+            var image = bars[i].gameObject.AddComponent<Image>();
+            image.color = gold;
+            image.raycastTarget = false;
         }
-        label = Disc(record, 150, Lilac);
-        Disc(record, 36, Ink);
-        Disc(record, 13, Color.white);
-        Disc(record, 14, Ink, 0, 53);
-        Disc(record, 16, Color.white, 0, 156);
-        title = Text(layout, "", -395, -201, 546, 44, Color.white, false, heading);
-        artist = Text(layout, "", -395, -256, 530, 26, Muted);
-        Text(layout, "Q / W or click    •    Hold and follow sliders", -395, -315, 605, 23, Lilac);
-
+        Panel(-437,-96,582,2,new Color32(81,58,108,255));
+        Text(layout,"PLAYER STATS",-598,-131,264,19,Lilac,true);
+        Text(layout,"Coming soon",-227,-131,168,19,Muted);
+        string[] future = {"Personal best","Leaderboard","Progression"};
+        for(int i=0;i<3;i++)
+        {
+            float x = -636+i*199;
+            Panel(x,-193,184,60,Ink);
+            Text(layout,future[i],x,-193,168,21,Muted);
+        }
         rows = new MenuSurface[catalog.tracks.Length];
-        for (int i = 0; i < rows.Length; i++)
+        order = new int[rows.Length];
+        for(int i=0;i<rows.Length;i++)
         {
-            int index = i;
+            int id = order[i] = i;
             var track = catalog.tracks[i];
-            var row = rows[i] = Control(track.title, 290, 166 - i * 90, 720, 77, false, () => Select(index));
-            Text(row.transform, (i + 1).ToString("00"), -301, 0, 60, 25, Lilac);
-            Text(row.transform, track.title, -20, 13, 449, 30, Color.white, true);
-            Text(row.transform, track.artist, -20, -17, 449, 21, Muted, true);
-            int seconds = track.clip ? Mathf.RoundToInt(track.clip.length) : 0;
-            Text(row.transform, $"{seconds / 60}:{seconds % 60:00}", 279, 0, 99, 24, Muted);
+            var row = rows[i] = Control(track.title,0,0,782,96,false,()=>Select(id));
+            Box(row.transform,"Cover",-293,0,107,72).gameObject.AddComponent<SongArtwork>().Show(i);
+            Text(row.transform,track.title,20,15,469,32,Color.white,true,heading);
+            Text(row.transform,track.artist,20,-19,469,21,Muted,true);
+            Text(row.transform,Length(i),306,0,95,25,Muted);
         }
+        Panel(0,-274,1510,2,panel);
+        Text(layout,"Difficulty",-653,-348,204,34,Lilac,true,heading);
+        Text(layout,$"{GosuSettings.Current.first} / {GosuSettings.Current.second} or click",157,-330,370,25,Color.white);
+        Text(layout,"Hold and follow sliders",157,-366,370,21,Muted);
         for (int i = 0; i < levels.Length; i++)
         {
             int choice = i;
-            var tab = levels[i] = Control(((Difficulty)i).ToString(), -4 + 149 * i, -298, 139, 66, false, () => SetLevel(choice));
+            var tab = levels[i] = Control(((Difficulty)i).ToString(), -476 + 169 * i, -348, 157, 69, false, () => SetLevel(choice));
             Text(tab.transform, tab.name, 0, 0, 125, 25, Color.white);
         }
         SetLevel((int)SongCatalog.Level);
-        var launch = Control("Play", 521, -298, 245, 76, true, () => startSong(current));
+        var launch = Control("Play", 568, -348, 348, 86, true, () => startSong(current));
         Text(launch.transform, "Play", 0, 0, 210, 37, Ink);
-        Text(layout, "Up / Down    Song        Left / Right    Difficulty        Enter    Play        Esc    Back", 0, -389, 1290, 22, Muted);
+        Text(layout, "Up / Down    Song        Left / Right    Difficulty        Enter    Play        Esc    Back", 0, -438, 1290, 22, Muted);
         Select(Mathf.Clamp(initialTrack, 0, rows.Length - 1));
     }
 
@@ -145,7 +202,10 @@ public sealed class SongBrowser : MonoBehaviour
         var track = library.tracks[index];
         title.text = track.title;
         artist.text = track.artist;
-        label.color = rim.color = inks[index % inks.Length];
+        cover.Show(index);
+        length.text = Length(index);
+        previewNumber.text = $"PREVIEW   /   {index+1:00}";
+        Position();
         for (int i = 0; i < rows.Length; i++)
         {
             bool selected = i == index;
@@ -161,17 +221,23 @@ public sealed class SongBrowser : MonoBehaviour
     {
         if (!layout) return;
         var size = ((RectTransform)transform).rect.size;
-        layout.localScale = Vector3.one * Mathf.Min(1, Mathf.Min(size.x / 1440, size.y / 900));
-        age += Time.unscaledDeltaTime;
-        record.localScale = Vector3.one * (1 - .11f * Mathf.Exp(-10 * age));
-        record.Rotate(0, 0, -22 * Time.unscaledDeltaTime);
+        layout.localScale = Vector3.one * Mathf.Min(size.x / 1620, size.y / 960);
+        age = GosuSettings.Current.reduced ? 1 : age + Time.unscaledDeltaTime;
+        if (!GosuSettings.Current.reduced && source) source.GetSpectrumData(spectrum,0,FFTWindow.Hanning);
+        for(int i=0;i<bars.Length;i++)
+        {
+            float level = GosuSettings.Current.reduced ? .25f : Mathf.Clamp01(Mathf.Sqrt(spectrum[i+1])*5);
+            bars[i].localScale = new Vector3(1,.6f+4*level,1);
+        }
+        var active = rows[current].rectTransform;
+        active.anchoredPosition = new Vector2(325+32*Mathf.Exp(-12*age),active.anchoredPosition.y);
         var key = Keyboard.current;
         if (key == null || opened == Time.frameCount) return;
         if (key.escapeKey.wasPressedThisFrame) goBack();
         else if (key.leftArrowKey.wasPressedThisFrame) SetLevel(((int)SongCatalog.Level + 2) % 3);
         else if (key.rightArrowKey.wasPressedThisFrame) SetLevel(((int)SongCatalog.Level + 1) % 3);
-        else if (key.upArrowKey.wasPressedThisFrame) Select((current + rows.Length - 1) % rows.Length);
-        else if (key.downArrowKey.wasPressedThisFrame) Select((current + 1) % rows.Length);
+        else if (key.upArrowKey.wasPressedThisFrame) Step(-1);
+        else if (key.downArrowKey.wasPressedThisFrame) Step(1);
         else if (key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame) startSong(current);
     }
 }

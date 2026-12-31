@@ -15,7 +15,7 @@ internal static class ChartPlacement
         for (int j = i - 1; j >= 0; j--)
         {
             var n = notes[j];
-            if (n.time + n.duration + Note.LateWindow < spawn) break;
+            if (n.time + n.ReservedTime + Note.LateWindow < spawn) break;
             const float gap = 1.55f * 1.55f;
             // Both segments are at most 1.8 units long, so crossing also fails clearance.
             if (Distance(n.head, n.tail, a) < gap || Distance(n.head, n.tail, b) < gap ||
@@ -28,6 +28,15 @@ internal static class ChartPlacement
     internal static void Apply(List<SongChart.Item> chart, int seed, Difficulty level, float approach)
     {
         var notes = chart.ToArray();
+        // Reserve the return leg before routing so the next jump starts back at the head.
+        int sliders = 0;
+        for (int i = 0; i + 1 < notes.Length; i++)
+        {
+            var n = notes[i];
+            if (n.duration <= 0) continue;
+            float rest = notes[i + 1].time - n.time - n.duration * SliderPath.ReturnBeats;
+            notes[i].returns = ++sliders % 3 == 2 && rest >= .15f;
+        }
         var rng = new System.Random(seed ^ ((int)level * 7919));
         float Range(float low, float high) => Mathf.Lerp(low, high, (float)rng.NextDouble());
         var turns = new float[notes.Length];
@@ -53,12 +62,12 @@ internal static class ChartPlacement
         {
             var n = notes[i];
             var prev = i > 0 ? notes[i - 1] : default;
-            Vector2 origin = prev.tail;
-            Vector2 incoming = prev.duration > 0 ? prev.tail - prev.head :
-                i > 1 ? origin - notes[i - 2].tail : Vector2.right;
+            Vector2 origin = prev.Exit;
+            Vector2 incoming = prev.returns ? prev.head - prev.tail : prev.duration > 0 ? prev.tail - prev.head :
+                i > 1 ? origin - notes[i - 2].Exit : Vector2.right;
             float angle = reroute || i < 2 ? Range(-180, 180) :
                 Mathf.Atan2(incoming.y, incoming.x) * Mathf.Rad2Deg + turns[i];
-            float rest = n.time - prev.time - prev.duration;
+            float rest = n.time - prev.time - prev.ReservedTime;
             float limit = Mathf.Min(2.42f + .16f * (int)level, 1.6f + rest * 1.52f);
             float radius = Range(1.6f, shapes[i] == Shape.Cluster ? Mathf.Min(limit, 1.86f) : limit);
             Vector2 Step(float degrees, float length)
@@ -74,7 +83,7 @@ internal static class ChartPlacement
                 if (!Inside(n.head)) continue;
                 if (prev.fake)
                 {
-                    float skip = Vector2.Distance(notes[i - 2].tail, n.head);
+                    float skip = Vector2.Distance(notes[i - 2].Exit, n.head);
                     if (skip < 1.55f || skip > 2.55f) continue;
                 }
                 float spawn = n.time - approach;

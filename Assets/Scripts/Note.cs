@@ -4,7 +4,13 @@ using UnityEngine.InputSystem.Controls;
 public class Note : MonoBehaviour
 {
     public bool isFakeNote;
-    public const float HitRadius = .5f;
+    public static float Size => SongCatalog.Level switch
+    {
+        Difficulty.Easy => 1.30f,
+        Difficulty.Normal => 1.14f,
+        _ => 1f
+    };
+    public static float HitRadius => .5f * Size;
     public const double LateWindow = .160;
     const double EarlyMissWindow = .250;
 
@@ -16,8 +22,8 @@ public class Note : MonoBehaviour
     internal bool Tracking => heldPoints > 0 && !resolved;
     internal bool ReadyToContinue() => slider.ReadyToContinue();
 
-    internal void AddSlider(Vector2 end, float duration) =>
-        slider = new SliderPath(transform, end, duration);
+    internal void AddSlider(Vector2 end, float duration, bool returns) =>
+        slider = new SliderPath(transform, end, duration, returns);
 
     internal float DistanceSquared(Vector2 point) => slider == null
         ? (point - (Vector2)transform.position).sqrMagnitude
@@ -25,6 +31,7 @@ public class Note : MonoBehaviour
 
     public void Initialize(SongManager manager, float hitTime)
     {
+        transform.localScale = Vector3.one * Size;
         songManager = manager;
         scheduledHitTime = hitTime;
         GetComponentInChildren<ApproachRing>()?.Show(this);
@@ -46,7 +53,7 @@ public class Note : MonoBehaviour
 
     internal bool TryPress(Vector2 position, double songSeconds, ButtonControl button)
     {
-        if (resolved || (position - (Vector2)transform.position).sqrMagnitude > HitRadius * HitRadius)
+        if (resolved || songManager.Finished || (position - (Vector2)transform.position).sqrMagnitude > HitRadius * HitRadius)
             return false;
 
         double error = songSeconds - scheduledHitTime;
@@ -58,6 +65,7 @@ public class Note : MonoBehaviour
         {
             heldPoints = points;
             slider.Begin(button);
+            songManager.Feedback(true);
         }
         else Resolve(points);
         return true;
@@ -66,7 +74,7 @@ public class Note : MonoBehaviour
     // Process timed input before expiring notes, even on a slow rendering frame.
     void LateUpdate()
     {
-        if (resolved || !songManager || songManager.Paused) return;
+        if (resolved || !songManager || songManager.Finished || songManager.Paused) return;
         float elapsed = songManager.songTime - scheduledHitTime;
         if (heldPoints > 0)
         {
@@ -86,6 +94,8 @@ public class Note : MonoBehaviour
     void Resolve(int points)
     {
         resolved = true;
+        if (heldPoints > 0 && points > 0) songManager.TailFeedback();
+        else songManager.Feedback(points > 0);
         var game = GameManager.Instance;
         if (points == 0) game.RegisterMiss(hitFake: isFakeNote);
         else game.RegisterHit(points);

@@ -10,7 +10,9 @@ public static class SongChart
     {
         public float time, duration;
         public Vector2 head, tail;
-        public bool fake;
+        public bool fake, returns;
+        public Vector2 Exit => returns ? head : tail;
+        public float ReservedTime => returns ? duration * SliderPath.ReturnBeats : duration;
     }
 
     // Closed paths on a 4 x 3 grid. All leave and return to the same corner

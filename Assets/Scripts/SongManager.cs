@@ -23,21 +23,53 @@ public class SongManager : MonoBehaviour
         get { return 60f / bpm; }
     }
 
+    float baseVolume;
+    AudioSource feedback;
+    AudioClip hit, miss, tail;
+    Coroutine results;
+
+    internal void TailFeedback() => feedback.PlayOneShot(tail, .36f);
+
+    internal void Fail()
+    {
+        if (Finished) return;
+        Finished = true;
+        if (results != null) StopCoroutine(results);
+        StartCoroutine(ResultsFlow.Failure(this));
+    }
+    // Snapshot calibration per run so editing it during a hold cannot move the target.
+    public double ChartTime => AudioSettings.dspTime - songStartDSPTime - latency;
+    double latency;
+
+    internal void ApplyAudio()
+    {
+        audioSource.volume = baseVolume * GosuSettings.Current.music / 100f;
+        hit = GosuSettings.Current.HitClip();
+    }
+
+    internal void Feedback(bool success) => feedback.PlayOneShot(success ? hit : miss, success ? .32f : .45f);
+
     void Start()
     {
+        latency = GosuSettings.Current.latency / 1000.0;
+        baseVolume = audioSource.volume;
+        ApplyAudio();
+        feedback = gameObject.AddComponent<AudioSource>();
+        feedback.playOnAwake = false;
+        tail = Resources.Load<AudioClip>("GosuTail");
+        miss = Resources.Load<AudioClip>("GosuMiss");
         // Schedule the music to begin 1 second from now.
         songStartDSPTime = AudioSettings.dspTime + 1.0;
 
         audioSource.PlayScheduled(songStartDSPTime);
         gameObject.AddComponent<PauseMenu>();
-        StartCoroutine(ResultsFlow.WaitForFinish(this));
+        results = StartCoroutine(ResultsFlow.WaitForFinish(this));
     }
 
     void Update()
     {
-        if (Paused) return;
-        double elapsedTime =
-            AudioSettings.dspTime - songStartDSPTime;
+        if (Paused || Finished) return;
+        double elapsedTime = ChartTime;
 
         songTime = Mathf.Max(0f, (float)elapsedTime);
     }

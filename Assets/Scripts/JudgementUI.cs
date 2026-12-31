@@ -92,6 +92,7 @@ public class JudgmentUI : MonoBehaviour
         float rise = 1 - (1 - t) * (1 - t);
         float scale = 1 + .13f * Mathf.Sin(t * 15) * Mathf.Exp(-7 * t);
         // Stay near the cleared target, away from the next note's hit area.
+        if (GosuSettings.Current.reduced) { rise = 0; scale = 1; }
         float offset = miss ? -17 * rise : 20 * rise;
         transform.localPosition = origin + Vector2.up * offset;
         transform.localScale = Vector3.one * scale;
@@ -100,6 +101,6 @@ public class JudgmentUI : MonoBehaviour
         // Cancel label movement so the particles stay centered on the target.
         burst.rectTransform.anchoredPosition = Vector2.down * (offset / scale);
         burst.rectTransform.localScale = Vector3.one / scale;
-        burst.Draw(t, miss);
+        if (!GosuSettings.Current.reduced) burst.Draw(t, miss);
     }
 }

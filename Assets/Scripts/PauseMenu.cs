@@ -19,7 +19,7 @@ public sealed class PauseMenu : MonoBehaviour
 
     void Update()
     {
-        if (song.Finished || leaving || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
+        if (SettingsPanel.Visible || song.Finished || leaving || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
         if (!song.Paused) Open();
         else if (!resuming) Resume();
     }
@@ -63,11 +63,11 @@ public sealed class PauseMenu : MonoBehaviour
         var body = game.scoreText.font;
         Label(panel, "Paused", 245, 88, GosuPalette.Lilac, SongCatalog.Load().resultsHeading);
         Label(panel, SongCatalog.Level.ToString(), 164, 28, Color.white, body);
-        string[] names = { "Resume", "Restart", "Song Selection", "Quit to Home" };
+        string[] names = { "Resume", "Restart", "Song Selection", "Settings", "Quit to Home" };
         for (int i = 0; i < names.Length; i++)
         {
             int choice = i;
-            var obj = Box(panel, names[i], 66 - 99 * i, 430, 78).gameObject;
+            var obj = Box(panel, names[i], 76 - 94 * i, 430, 78).gameObject;
             var surface = obj.AddComponent<MenuSurface>();
             surface.Init(i == 0);
             var button = obj.AddComponent<Button>();
@@ -83,6 +83,7 @@ public sealed class PauseMenu : MonoBehaviour
     void Choose(int choice)
     {
         if (leaving || resuming) return;
+        if (choice == 3) { SettingsPanel.Open(overlay, GameManager.Instance.scoreText.font); return; }
         if (choice == 0) { Resume(); return; }
         leaving = true;
         var clip = song.audioSource.clip;

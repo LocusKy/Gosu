@@ -3,7 +3,8 @@ using UnityEngine.SceneManagement;
 
 internal static class NoteSkin
 {
-    static Sprite lilac, pink, orbit;
+    static Sprite lilac, pink, orbit, arrow;
+    internal static Sprite Arrow => arrow;
     static readonly Color Lilac = GosuPalette.Lilac;
     static readonly Color Pink = GosuPalette.Rose;
     static readonly Color Ink = GosuPalette.Ink;
@@ -23,6 +24,13 @@ internal static class NoteSkin
 
     static void Prepare()
     {
+        if (!arrow)
+        {
+            var texture = new Texture2D(2, 2);
+            texture.LoadImage(Resources.Load<TextAsset>("GosuReverse").bytes, true);
+            arrow = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
+                Vector2.one * .5f, texture.width * .42f, 0, SpriteMeshType.FullRect);
+        }
         if (!lilac) lilac = Bake("Lilac", false, false);
         if (!pink) pink = Bake("Decoy", true, false);
         if (!orbit) orbit = Bake("Orbit", false, true);
@@ -95,7 +103,14 @@ internal static class NoteSkin
             float d = Mathf.Sqrt((a-t)*(a-t) + (b-t)*(b-t));
             pixel = Color.Lerp(pixel, Ink, Edge(d, .105f));
         }
-        else pixel = Color.Lerp(pixel, Ink, Edge(r, .115f));
+        else
+        {
+            // Dark amethyst star with a fine gold edge.
+            float a = Mathf.Abs(x), b = Mathf.Abs(y);
+            float star = a + .78f * b + 5 * a * b;
+            pixel = Color.Lerp(pixel, GosuPalette.Gold, Edge(star, .46f));
+            pixel = Color.Lerp(pixel, new Color32(88, 55, 140, 255), Edge(star, .395f));
+        }
         pixel.a = Edge(r, 1);
         return pixel;
     }
