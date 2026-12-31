@@ -81,7 +81,7 @@ public sealed class SongBrowser : MonoBehaviour
         var exit = Control("Back", -575, 325, 170, 64, false, back);
         Text(exit.transform, "Back", 0, 0, 140, 27, Color.white);
         Text(layout, "Song select", 0, 325, 620, 76, Mint, false, heading);
-        Text(layout, "TRACKS   /   " + catalog.tracks.Length.ToString("00"), 293, 199, 688, 22, Muted, true);
+        Text(layout, "TRACKS   /   " + catalog.tracks.Length.ToString("00"), 293, 229, 688, 22, Muted, true);
 
         record = Box(layout, "Vinyl", -395, 44, 360, 360);
         rim = Disc(record, 360, Mint);
@@ -98,20 +98,21 @@ public sealed class SongBrowser : MonoBehaviour
         Disc(record, 16, Color.white, 0, 156);
         title = Text(layout, "", -395, -201, 546, 44, Color.white, false, heading);
         artist = Text(layout, "", -395, -256, 530, 26, Muted);
+        Text(layout, "Q / W or click    •    Hold and follow sliders", -395, -315, 605, 23, Mint);
 
         rows = new MenuSurface[catalog.tracks.Length];
         for (int i = 0; i < rows.Length; i++)
         {
             int index = i;
             var track = catalog.tracks[i];
-            var row = rows[i] = Control(track.title, 290, 109 - i * 121, 720, 104, false, () => Select(index));
+            var row = rows[i] = Control(track.title, 290, 166 - i * 90, 720, 77, false, () => Select(index));
             Text(row.transform, (i + 1).ToString("00"), -301, 0, 60, 25, Mint);
-            Text(row.transform, track.title, -20, 17, 449, 31, Color.white, true);
-            Text(row.transform, track.artist, -20, -19, 449, 21, Muted, true);
+            Text(row.transform, track.title, -20, 13, 449, 30, Color.white, true);
+            Text(row.transform, track.artist, -20, -17, 449, 21, Muted, true);
             int seconds = track.clip ? Mathf.RoundToInt(track.clip.length) : 0;
             Text(row.transform, $"{seconds / 60}:{seconds % 60:00}", 279, 0, 99, 24, Muted);
         }
-        var launch = Control("Play", 290, -282, 350, 86, true, () => startSong(current));
+        var launch = Control("Play", 290, -298, 350, 86, true, () => startSong(current));
         Text(launch.transform, "Play", 0, 0, 240, 40, Navy);
         Text(layout, "Up / Down    Select         Enter    Play         Esc    Back", 0, -389, 1100, 22, Muted);
         Select(Mathf.Clamp(initialTrack, 0, rows.Length - 1));

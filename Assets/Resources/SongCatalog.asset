@@ -23,3 +23,10 @@ MonoBehaviour:
   - title: Basic Beat (120 BPM)
     artist: Ogui-Studios
     clip: {fileID: 8300000, guid: 3e1045829990f4a419de7d8156a2ba17, type: 3}
+  - title: Closer
+    artist: Ne-Yo
+    clip: {fileID: 8300000, guid: a0a6032a91692db469dbc11af339de6e, type: 3}
+  - title: Love Options
+    artist: BESTie
+    clip: {fileID: 8300000, guid: d625425e9214e3d4a84a432de5eda4e4, type: 3}
+    bpmOverride: 123

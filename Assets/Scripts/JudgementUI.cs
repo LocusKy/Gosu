@@ -1,92 +1,105 @@
-
-using System.Collections;
 using TMPro;
 using UnityEngine;
+using System.Collections.Generic;
 
 public class JudgmentUI : MonoBehaviour
 {
     public TextMeshProUGUI judgmentText;
     public CanvasGroup canvasGroup;
-
     public float animationDuration = 0.5f;
 
-    private Coroutine currentAnimation;
+    static TMP_FontAsset heading;
+    static readonly List<JudgmentUI> active = new List<JudgmentUI>();
+    Vector3 hitPosition;
+    JudgmentBurst burst;
+    Vector2 origin;
+    float elapsed;
+    bool miss;
+
+    void OnDisable() => active.Remove(this);
+
+    // A hit frees its spot immediately, before the feedback has finished.
+    // Retire that effect if a new face would appear behind its text.
+    internal static void ClearNear(Vector3 target)
+    {
+        for (int i = active.Count - 1; i >= 0; i--)
+        {
+            var effect = active[i];
+            if ((target - effect.hitPosition).sqrMagnitude >= 1.45f * 1.45f) continue;
+            effect.canvasGroup.alpha = 0;
+            active.RemoveAt(i);
+            Destroy(effect.gameObject);
+        }
+    }
 
     public void ShowJudgment(string judgment, Vector3 worldPosition)
     {
-        if (currentAnimation != null)
-        {
-            StopCoroutine(currentAnimation);
-        }
+        hitPosition = worldPosition;
+        active.Add(this);
+        var parent = (RectTransform)transform.parent;
+        Vector2 screen = Camera.main.WorldToScreenPoint(worldPosition);
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen, null, out origin);
 
+        if (!heading)
+        {
+            var catalog = SongCatalog.Load();
+            if (catalog) heading = catalog.resultsHeading;
+        }
+        if (heading) judgmentText.font = heading;
         judgmentText.text = judgment;
-        Vector2 screenPosition =
-    Camera.main.WorldToScreenPoint(worldPosition);
-
-RectTransform canvasRect =
-    GetComponentInParent<Canvas>().GetComponent<RectTransform>();
-
-RectTransformUtility.ScreenPointToLocalPointInRectangle(
-    canvasRect,
-    screenPosition,
-    null,
-    out Vector2 localPosition
-);
-
-judgmentText.rectTransform.anchoredPosition =
-    localPosition;
-
-        switch (judgment)
+        judgmentText.fontSize = judgment == "PERFECT" ? 26 : 23;
+        judgmentText.raycastTarget = false;
+        canvasGroup.blocksRaycasts = false;
+        miss = judgment == "MISS";
+        judgmentText.color = judgment switch
         {
-            case "PERFECT":
-                judgmentText.color = new Color(0.46f, 0.89f, 1f);
-                break;
+            "PERFECT" => new Color32(127, 255, 212, 255),
+            "GREAT" => new Color32(135, 215, 255, 255),
+            "GOOD" => new Color32(205, 179, 255, 255),
+            "OK" => new Color32(255, 206, 132, 255),
+            _ => new Color32(255, 114, 150, 255)
+        };
 
-            case "GREAT":
-                judgmentText.color = new Color(0.72f, 0.63f, 1f);
-                break;
-
-            case "GOOD":
-                judgmentText.color = new Color(0.54f, 0.90f, 0.69f);
-                break;
-
-            case "OK":
-                judgmentText.color = new Color(1f, 0.75f, 0.47f);
-                break;
-
-            case "MISS":
-                judgmentText.color = new Color(1f, 0.47f, 0.53f);
-                break;
+        if (!burst)
+        {
+            var child = new GameObject("Judgment burst", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(JudgmentBurst));
+            child.layer = gameObject.layer;
+            child.transform.SetParent(transform, false);
+            burst = child.GetComponent<JudgmentBurst>();
+            burst.rectTransform.sizeDelta = Vector2.one * 220;
+            burst.raycastTarget = false;
         }
-
-        currentAnimation = StartCoroutine(AnimateJudgment());
+        burst.color = judgmentText.color;
+        elapsed = 0;
+        Animate(0);
     }
 
-    private IEnumerator AnimateJudgment()
+    void Update()
     {
-        float elapsed = 0f;
-
-        canvasGroup.alpha = 1f;
-        judgmentText.rectTransform.localScale = Vector3.one * 1.25f;
-
-        while (elapsed < animationDuration)
+        if (!burst) return;
+        elapsed += Time.deltaTime;
+        if (elapsed >= animationDuration)
         {
-            elapsed += Time.deltaTime;
-
-            float progress = Mathf.Clamp01(elapsed / animationDuration);
-
-            judgmentText.rectTransform.localScale =
-                Vector3.one * Mathf.Lerp(1.25f, 1f, progress);
-
-            canvasGroup.alpha = 1f - progress;
-
-            yield return null;
+            Destroy(gameObject);
+            return;
         }
+        Animate(elapsed / animationDuration);
+    }
 
-        canvasGroup.alpha = 0f;
-        judgmentText.rectTransform.localScale = Vector3.one;
-        currentAnimation = null;
-        
-        Destroy(gameObject);
+    void Animate(float t)
+    {
+        float rise = 1 - (1 - t) * (1 - t);
+        float scale = 1 + .13f * Mathf.Sin(t * 15) * Mathf.Exp(-7 * t);
+        // Stay near the cleared target, away from the next note's hit area.
+        float offset = miss ? -17 * rise : 20 * rise;
+        transform.localPosition = origin + Vector2.up * offset;
+        transform.localScale = Vector3.one * scale;
+        canvasGroup.alpha = 1 - Mathf.SmoothStep(0, 1, (t - .42f) / .58f);
+
+        // Cancel label movement so the particles stay centered on the target.
+        burst.rectTransform.anchoredPosition = Vector2.down * (offset / scale);
+        burst.rectTransform.localScale = Vector3.one / scale;
+        burst.Draw(t, miss);
     }
 }

@@ -8,6 +8,8 @@ public sealed class SongCatalog : ScriptableObject
         public string title;
         public string artist;
         public AudioClip clip;
+        [Tooltip("Leave at zero to use automatic tempo detection.")]
+        public float bpmOverride;
     }
 
     public Track[] tracks;

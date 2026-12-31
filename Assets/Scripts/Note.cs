@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem.Controls;
 
 public class Note : MonoBehaviour
 {
@@ -10,11 +11,21 @@ public class Note : MonoBehaviour
     SongManager songManager;
     float scheduledHitTime;
     bool resolved;
+    SliderPath slider;
+    int heldPoints;
+
+    internal void AddSlider(Vector2 end, float duration) =>
+        slider = new SliderPath(transform, end, duration);
+
+    internal float DistanceSquared(Vector2 point) => slider == null
+        ? (point - (Vector2)transform.position).sqrMagnitude
+        : SliderPath.DistanceSquared(slider.Start, slider.End, point);
 
     public void Initialize(SongManager manager, float hitTime)
     {
         songManager = manager;
         scheduledHitTime = hitTime;
+        GetComponentInChildren<ApproachRing>()?.Show(this);
     }
 
     public float GetNoteTime() => songManager.songTime - scheduledHitTime + GetApproachTime();
@@ -31,7 +42,7 @@ public class Note : MonoBehaviour
         return 0;
     }
 
-    internal bool TryPress(Vector2 position, double songSeconds)
+    internal bool TryPress(Vector2 position, double songSeconds, ButtonControl button)
     {
         if (resolved || (position - (Vector2)transform.position).sqrMagnitude > HitRadius * HitRadius)
             return false;
@@ -39,14 +50,29 @@ public class Note : MonoBehaviour
         double error = songSeconds - scheduledHitTime;
         if (error < -EarlyMissWindow || error > LateWindow) return false;
 
-        Resolve(isFakeNote ? 0 : Points(error));
+        if (heldPoints > 0) return false;
+        int points = isFakeNote ? 0 : Points(error);
+        if (slider != null && points > 0)
+        {
+            heldPoints = points;
+            slider.Begin(button);
+        }
+        else Resolve(points);
         return true;
     }
 
     // Process timed input before expiring notes, even on a slow rendering frame.
     void LateUpdate()
     {
-        if (resolved || !songManager || songManager.songTime - scheduledHitTime <= LateWindow) return;
+        if (resolved || !songManager) return;
+        float elapsed = songManager.songTime - scheduledHitTime;
+        if (heldPoints > 0)
+        {
+            if (!slider.Follow(elapsed)) Resolve(0);
+            else if (elapsed >= slider.Duration) Resolve(heldPoints);
+            return;
+        }
+        if (elapsed <= LateWindow) return;
         if (isFakeNote)
         {
             resolved = true;

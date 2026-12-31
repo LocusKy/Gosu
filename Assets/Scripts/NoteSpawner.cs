@@ -11,20 +11,21 @@ public class NoteSpawner : MonoBehaviour
     public float maxNoteDistance = 3f;
 
     readonly List<Note> activeNotes = new List<Note>();
-    readonly Queue<(Vector2 screen, double time)> presses = new Queue<(Vector2, double)>();
+    readonly Queue<(Vector2 screen, double time, ButtonControl button)> presses = new();
     InputAction tap;
     Camera playCamera;
     Vector2 lastPosition;
     bool hasPrevious;
     int nextBeatIndex, nextFakeBeat;
+    int untilSlider = 5;
 
     void Awake()
     {
         // PassThrough preserves quick alternating presses even if another key is held.
         tap = new InputAction("Hit", InputActionType.PassThrough);
         tap.AddBinding("<Mouse>/leftButton");
-        tap.AddBinding("<Keyboard>/z");
-        tap.AddBinding("<Keyboard>/x");
+        tap.AddBinding("<Keyboard>/q");
+        tap.AddBinding("<Keyboard>/w");
         tap.performed += OnTap;
     }
 
@@ -43,7 +44,7 @@ public class NoteSpawner : MonoBehaviour
         if (!(context.control is ButtonControl button) || !button.isPressed) return;
         var mouse = button.device as Mouse ?? Mouse.current;
         if (mouse == null) return;
-        presses.Enqueue((mouse.position.ReadValue(), context.time));
+        presses.Enqueue((mouse.position.ReadValue(), context.time, button));
     }
 
     void Start()
@@ -92,7 +93,7 @@ public class NoteSpawner : MonoBehaviour
             Vector2 point = ray.GetPoint(distance);
             double when = dspElapsed - System.Math.Max(0, now - press.time);
             foreach (var note in activeNotes)
-                if (note.TryPress(point, when)) break;
+                if (note.TryPress(point, when, press.button)) break;
         }
     }
 
@@ -119,6 +120,15 @@ public class NoteSpawner : MonoBehaviour
             var note = Instantiate(notePrefab, position, Quaternion.identity).GetComponent<Note>();
             note.isFakeNote = fake;
             note.Initialize(songManager, hit);
+            // A slider occupies a head beat and a tail beat. Never consume a fake slot.
+            if (!fake && --untilSlider <= 0 && nextBeatIndex != nextFakeBeat &&
+                hit + period < length && TryTail(position, out var tail))
+            {
+                note.AddSlider(tail, period);
+                position = tail;
+                nextBeatIndex++;
+                untilSlider = 6;
+            }
             activeNotes.Add(note);
             lastPosition = position;
             hasPrevious = true;
@@ -132,8 +142,29 @@ public class NoteSpawner : MonoBehaviour
         float jump = (candidate - lastPosition).sqrMagnitude;
         if (jump < minSquared || jump > maxNoteDistance * maxNoteDistance) return false;
         foreach (var note in activeNotes)
-            if ((candidate - (Vector2)note.transform.position).sqrMagnitude < minSquared) return false;
+            if (note.DistanceSquared(candidate) < minSquared) return false;
         return true;
+    }
+
+    bool TryTail(Vector2 head, out Vector2 tail)
+    {
+        float angle = Random.Range(0f, 2 * Mathf.PI);
+        for (int i = 0; i < 16; i++, angle += Mathf.PI / 8)
+        {
+            tail = head + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 1.8f;
+            if (Mathf.Abs(tail.x) > 3 || Mathf.Abs(tail.y) > 2) continue;
+            if (playCamera && playCamera.WorldToViewportPoint(tail).x is < .08f or > .92f) continue;
+            bool clear = true;
+            foreach (var other in activeNotes)
+            {
+                if (SliderPath.DistanceSquared(head, tail, other.transform.position) >= minNoteDistance * minNoteDistance) continue;
+                clear = false;
+                break;
+            }
+            if (clear) return true;
+        }
+        tail = default;
+        return false;
     }
 
     bool TryPosition(out Vector2 position)

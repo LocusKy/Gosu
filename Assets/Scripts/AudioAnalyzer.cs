@@ -259,6 +259,15 @@ float autocorrelationBPM = DetectBPM(
 );
 selectedBPM = autocorrelationBPM;
 
+// Use a calibrated catalog tempo, when provided, before fitting the beat phase.
+var catalog = SongCatalog.Load();
+var track = catalog ? System.Array.Find(catalog.tracks, entry => entry.clip == audioClip) : null;
+if (track != null && track.bpmOverride >= 60 && track.bpmOverride <= 240)
+{
+    selectedBPM = track.bpmOverride;
+    Debug.Log($"Catalog tempo for {track.title}: {selectedBPM:F2} BPM");
+}
+
 float gridOffset = DetectBeatOffset(
     onsetStrength,
     secondsPerChunk,

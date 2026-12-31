@@ -122,44 +122,9 @@ public void ChangeHP(float amount)
 
 
 }
-private float displayedHP = 1f;
-private float hpVelocity;
 
-void LateUpdate()
-{
-    if (hpFill == null || maxHP <= 0f)
-        return;
-
-    // Ease the displayed bar toward the player's actual HP.
-    float target = Mathf.Clamp01(currentHP / maxHP);
-
-    displayedHP = Mathf.SmoothDamp(
-        displayedHP, target, ref hpVelocity, 0.10f
-    );
-
-    // Finish the animation cleanly, especially at zero HP.
-    if (Mathf.Abs(displayedHP - target) < 0.001f)
+    void Start()
     {
-        displayedHP = target;
-        hpVelocity = 0f;
+        gameObject.AddComponent<GameplayHud>().Build(this, FindAnyObjectByType<SongManager>());
     }
-
-    // Keep the left edge fixed and preserve the 3-unit border.
-    RectTransform fill = hpFill.rectTransform;
-    RectTransform background = (RectTransform)fill.parent;
-    float fullWidth = Mathf.Max(0f, background.rect.width - 6f);
-
-    Vector2 edge = fill.offsetMax;
-    edge.x = -3f - fullWidth * (1f - displayedHP);
-    fill.offsetMax = edge;
-
-    hpFill.enabled = displayedHP > 0f;
-
-    // Fade from mint at 50% HP to pink at 25% HP.
-    Color mint = new Color32(82, 214, 164, 255);
-    Color pink = new Color32(255, 99, 139, 255);
-
-    float blend = Mathf.InverseLerp(0.25f, 0.5f, displayedHP);
-    hpFill.color = Color.Lerp(pink, mint, blend);
-}
 }

@@ -9,43 +9,14 @@ public class ApproachRing : MonoBehaviour
 
     private Note parentNote;
 
-    void Start()
+    // Called at spawn so even the first rendered frame uses the correct skin.
+    public void Show(Note note)
     {
-        parentNote = GetComponentInParent<Note>();
+        parentNote = note;
 
-        LineRenderer line = GetComponent<LineRenderer>();
-
-        line.useWorldSpace = false;
-        line.positionCount = segments;
-        line.loop = true;
-
-        for (int i = 0; i < segments; i++)
-        {
-            float angle = i * 2f * Mathf.PI / segments;
-
-            float x = Mathf.Cos(angle) * radius;
-            float y = Mathf.Sin(angle) * radius;
-
-            line.SetPosition(i, new Vector3(x, y, 0));
-        }
-
+        GetComponent<LineRenderer>().enabled = false;
+        NoteSkin.Apply(parentNote, transform, radius);
         UpdateScale();
-        if (!parentNote.isFakeNote) return;
-
-        GameObject innerRing = new GameObject("Fake Note Marker");
-        innerRing.transform.SetParent(parentNote.transform, false);
-
-        LineRenderer marker = innerRing.AddComponent<LineRenderer>();
-        marker.useWorldSpace = false;
-        marker.sharedMaterial = line.sharedMaterial;
-        marker.sortingLayerID = line.sortingLayerID;
-        marker.sortingOrder = line.sortingOrder + 1;
-        marker.widthMultiplier = 0.035f;
-        marker.loop = true;
-        marker.positionCount = segments;
-
-        for (int i = 0; i < segments; i++)
-            marker.SetPosition(i, line.GetPosition(i) * 1.2f);
     }
 
     void Update() => UpdateScale();
