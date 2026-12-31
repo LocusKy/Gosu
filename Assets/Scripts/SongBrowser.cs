@@ -12,6 +12,7 @@ public sealed class SongBrowser : MonoBehaviour
     TMP_FontAsset font;
     RectTransform layout, record;
     MenuSurface[] rows;
+    readonly MenuSurface[] levels = new MenuSurface[3];
     MenuSurface label, rim;
     TextMeshProUGUI title, artist;
     SongCatalog library;
@@ -112,13 +113,30 @@ public sealed class SongBrowser : MonoBehaviour
             int seconds = track.clip ? Mathf.RoundToInt(track.clip.length) : 0;
             Text(row.transform, $"{seconds / 60}:{seconds % 60:00}", 279, 0, 99, 24, Muted);
         }
-        var launch = Control("Play", 290, -298, 350, 86, true, () => startSong(current));
-        Text(launch.transform, "Play", 0, 0, 240, 40, Navy);
-        Text(layout, "Up / Down    Select         Enter    Play         Esc    Back", 0, -389, 1100, 22, Muted);
+        for (int i = 0; i < levels.Length; i++)
+        {
+            int choice = i;
+            var tab = levels[i] = Control(((Difficulty)i).ToString(), -4 + 149 * i, -298, 139, 66, false, () => SetLevel(choice));
+            Text(tab.transform, tab.name, 0, 0, 125, 25, Color.white);
+        }
+        SetLevel((int)SongCatalog.Level);
+        var launch = Control("Play", 521, -298, 245, 76, true, () => startSong(current));
+        Text(launch.transform, "Play", 0, 0, 210, 37, Navy);
+        Text(layout, "Up / Down    Song        Left / Right    Difficulty        Enter    Play        Esc    Back", 0, -389, 1290, 22, Muted);
         Select(Mathf.Clamp(initialTrack, 0, rows.Length - 1));
     }
 
     void OnEnable() => opened = Time.frameCount;
+
+    void SetLevel(int index)
+    {
+        SongCatalog.Level = (Difficulty)index;
+        for (int i = 0; i < levels.Length; i++)
+        {
+            levels[i].Init(i == index);
+            levels[i].GetComponentInChildren<TextMeshProUGUI>().color = i == index ? (Color)Navy : Color.white;
+        }
+    }
 
     void Select(int index)
     {
@@ -150,6 +168,8 @@ public sealed class SongBrowser : MonoBehaviour
         var key = Keyboard.current;
         if (key == null || opened == Time.frameCount) return;
         if (key.escapeKey.wasPressedThisFrame) goBack();
+        else if (key.leftArrowKey.wasPressedThisFrame) SetLevel(((int)SongCatalog.Level + 2) % 3);
+        else if (key.rightArrowKey.wasPressedThisFrame) SetLevel(((int)SongCatalog.Level + 1) % 3);
         else if (key.upArrowKey.wasPressedThisFrame) Select((current + rows.Length - 1) % rows.Length);
         else if (key.downArrowKey.wasPressedThisFrame) Select((current + 1) % rows.Length);
         else if (key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame) startSong(current);

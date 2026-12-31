@@ -6,6 +6,9 @@ using UnityEngine;
 public class SongManager : MonoBehaviour
 {
     public AudioSource audioSource;
+    public System.Collections.Generic.List<SongChart.Item> Chart { get; internal set; }
+    public bool Paused { get; internal set; }
+    public bool Finished { get; internal set; }
 
     public float bpm = 120f;
     public float beatOffset = 0.13f;
@@ -26,12 +29,13 @@ public class SongManager : MonoBehaviour
         songStartDSPTime = AudioSettings.dspTime + 1.0;
 
         audioSource.PlayScheduled(songStartDSPTime);
+        gameObject.AddComponent<PauseMenu>();
         StartCoroutine(ResultsFlow.WaitForFinish(this));
     }
 
     void Update()
     {
-        // Calculate song time using Unity's audio clock.
+        if (Paused) return;
         double elapsedTime =
             AudioSettings.dspTime - songStartDSPTime;
 

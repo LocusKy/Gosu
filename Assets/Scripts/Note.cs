@@ -13,6 +13,8 @@ public class Note : MonoBehaviour
     bool resolved;
     SliderPath slider;
     int heldPoints;
+    internal bool Tracking => heldPoints > 0 && !resolved;
+    internal bool ReadyToContinue() => slider.ReadyToContinue();
 
     internal void AddSlider(Vector2 end, float duration) =>
         slider = new SliderPath(transform, end, duration);
@@ -64,7 +66,7 @@ public class Note : MonoBehaviour
     // Process timed input before expiring notes, even on a slow rendering frame.
     void LateUpdate()
     {
-        if (resolved || !songManager) return;
+        if (resolved || !songManager || songManager.Paused) return;
         float elapsed = songManager.songTime - scheduledHitTime;
         if (heldPoints > 0)
         {

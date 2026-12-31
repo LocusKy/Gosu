@@ -67,6 +67,21 @@ internal sealed class SliderPath
         return inside || (elapsed < Duration && elapsed - outsideSince < .075f);
     }
 
+    internal bool ReadyToContinue()
+    {
+        var mouse = Mouse.current;
+        if (!camera || mouse == null) return false;
+        var ray = camera.ScreenPointToRay(mouse.position.ReadValue());
+        if (!new Plane(Vector3.forward, Vector3.zero).Raycast(ray, out float d) ||
+            (ray.GetPoint(d) - head.position).sqrMagnitude > Note.HitRadius * Note.HitRadius) return false;
+        if (mouse.leftButton.isPressed) held = mouse.leftButton;
+        else if (Keyboard.current != null && Keyboard.current.qKey.isPressed) held = Keyboard.current.qKey;
+        else if (Keyboard.current != null && Keyboard.current.wKey.isPressed) held = Keyboard.current.wKey;
+        else return false;
+        outsideSince = -1;
+        return true;
+    }
+
     public static float DistanceSquared(Vector2 a, Vector2 b, Vector2 p)
     {
         Vector2 direction = b - a;

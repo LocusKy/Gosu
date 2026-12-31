@@ -13,7 +13,7 @@ internal static class ResultsFlow
 
         // A scheduled source can report playing before the first sample.
         // Paused playback alone must not end a run.
-        while (AudioSettings.dspTime < song.songStartDSPTime ||
+        while (song.Paused || AudioSettings.dspTime < song.songStartDSPTime ||
                source.isPlaying || source.timeSamples > 0 ||
                song.songTime * source.pitch < clip.length)
             yield return null;
@@ -22,6 +22,8 @@ internal static class ResultsFlow
         // Let it award every late hit or miss, including the last spawned note.
         while (Object.FindAnyObjectByType<Note>() != null)
             yield return null;
+        while (song.Paused) yield return null;
+        song.Finished = true;
         yield return new WaitForSecondsRealtime(.5f);
 
         var stats = GameManager.Instance;

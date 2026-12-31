@@ -510,6 +510,7 @@ if (songManager != null &&
 {
     songManager.bpm = selectedBPM;
     songManager.beatOffset = gridOffset;
+    songManager.Chart = SongChart.Build(songManager, energyLevels, onsetStrength, secondsPerChunk, SongCatalog.Level);
 
     Debug.Log(
         "Applied automatic timing | BPM: " +

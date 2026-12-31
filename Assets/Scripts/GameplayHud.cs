@@ -99,6 +99,7 @@ public sealed class GameplayHud : MonoBehaviour
         Label("0x", Bottom, 0, 154, 460, 82, Mint, TextAlignmentOptions.Center, game.comboText, true);
         comboCaption = Label("C O M B O", Bottom, 0, 96, 330, 22, Quiet, TextAlignmentOptions.Center);
         Label(track?.title ?? clip.name, Vector2.zero, 320, 83, 520, 29, Color.white, TextAlignmentOptions.Left);
+        Label(SongCatalog.Level + "   /   Esc to pause", Vector2.zero, 320, 120, 520, 22, Quiet, TextAlignmentOptions.Left);
         clock = Label("", Vector2.right, -212, 83, 304, 26, Quiet, TextAlignmentOptions.Right);
         timeline = Pill(root, "Song timeline", Bottom, 0, 43, 100, 8, Rail).rectTransform;
         var start = new Vector2(0, .5f);

@@ -15,11 +15,16 @@ public sealed class SongCatalog : ScriptableObject
     public Track[] tracks;
     public TMPro.TMP_FontAsset resultsHeading;
     static AudioClip pending;
+    public static Difficulty Level { get; set; } = Difficulty.Normal;
 
     public static SongCatalog Load() => Resources.Load<SongCatalog>("SongCatalog");
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ClearPending() => pending = null;
+    static void ClearPending()
+    {
+        pending = null;
+        Level = Difficulty.Normal;
+    }
 
     public void SelectForGameplay(int index)
     {
