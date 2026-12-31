@@ -54,5 +54,5 @@ MonoBehaviour:
   importDefaults:
   - fingerprint: 89516b16660b9a1556cbceb5812345f892a213ce4ec097143c0c1d85f4d3d3b8
     title: Remember me
-    artist: Lesle Parrish
+    artist: Leslie Parrish
     artwork: {fileID: 2800000, guid: df1db17608de4012a457aafb09031a6a, type: 3}
