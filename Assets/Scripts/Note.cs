@@ -1,152 +1,76 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
-
 
 public class Note : MonoBehaviour
 {
-    private bool wasHit = false;
+    public bool isFakeNote;
+    public const float HitRadius = .5f;
+    public const double LateWindow = .160;
+    const double EarlyMissWindow = .250;
 
-    private float spawnTime;
-    private SongManager songManager;
-private float scheduledHitTime;
-public void Initialize(SongManager manager, float hitTime)
-{
-    songManager = manager;
-    scheduledHitTime = hitTime;
+    SongManager songManager;
+    float scheduledHitTime;
+    bool resolved;
 
-    UpdateHitTime();
-}
-
-void Start()
-{
-    spawnTime = Time.time;
-}
-
-public float GetNoteTime()
-{
-    if (songManager != null)
+    public void Initialize(SongManager manager, float hitTime)
     {
-        return songManager.songTime -
-               (scheduledHitTime - songManager.approachTime);
+        songManager = manager;
+        scheduledHitTime = hitTime;
     }
 
-    return Time.time - spawnTime;
-}
-    private float hitTime = 0.8f;
+    public float GetNoteTime() => songManager.songTime - scheduledHitTime + GetApproachTime();
+    public float GetApproachTime() => songManager.approachTime;
 
-void UpdateHitTime()
-{
-    if (songManager != null)
+    // Signed error is in song seconds. Negative means early.
+    internal static int Points(double error)
     {
-        hitTime = songManager.approachTime;
+        double distance = System.Math.Abs(error);
+        if (distance <= .040) return 300;
+        if (distance <= .080) return 200;
+        if (distance <= .120) return 100;
+        if (distance <= LateWindow) return 50;
+        return 0;
     }
-}
 
-    private float perfectWindow = 0.04f;
-private float greatWindow = 0.08f;
-private float goodWindow = 0.12f;
-private float okWindow = 0.16f;
-private float earlyMissWindow = 0.25f;
-    void Update()
-{
-    if (GetNoteTime() > hitTime + okWindow)
-{
-    Debug.Log("MISS!");
+    internal bool TryPress(Vector2 position, double songSeconds)
+    {
+        if (resolved || (position - (Vector2)transform.position).sqrMagnitude > HitRadius * HitRadius)
+            return false;
 
-    GameManager.Instance.RegisterMiss();
-    GameManager.Instance.ShowJudgment("MISS", transform.position);
+        double error = songSeconds - scheduledHitTime;
+        if (error < -EarlyMissWindow || error > LateWindow) return false;
 
-    Destroy(gameObject);
-    return;
-}
+        Resolve(isFakeNote ? 0 : Points(error));
+        return true;
+    }
 
-        if (Mouse.current.leftButton.wasPressedThisFrame)
+    // Process timed input before expiring notes, even on a slow rendering frame.
+    void LateUpdate()
+    {
+        if (resolved || !songManager || songManager.songTime - scheduledHitTime <= LateWindow) return;
+        if (isFakeNote)
         {
-            Vector2 mouseScreenPosition = Mouse.current.position.ReadValue();
-
-            Camera mainCamera = Camera.main;
-
-            Ray mouseRay = mainCamera.ScreenPointToRay(mouseScreenPosition);
-
-            Plane notePlane = new Plane(Vector3.forward, transform.position);
-
-            if (!notePlane.Raycast(mouseRay, out float distanceAlongRay))
-            {
-                return;
-            }
-
-            Vector2 mouseWorldPosition = mouseRay.GetPoint(distanceAlongRay);
-
-            float distance = Vector2.Distance(mouseWorldPosition, transform.position);
-
-            if (distance <= 0.5f)
-{
-    float timingDifference = Mathf.Abs(GetNoteTime() - hitTime);
-
-    float timeUntilHit = hitTime - GetNoteTime();
-
-if (timeUntilHit > okWindow && timeUntilHit <= earlyMissWindow)
-{
-    Debug.Log("EARLY MISS!");
-
-    GameManager.Instance.RegisterMiss();
-    GameManager.Instance.ShowJudgment("MISS", transform.position);
-
-    Destroy(gameObject);
-    return;
-}
-
-    
-if (timingDifference <= perfectWindow)
-{
-    Debug.Log("PERFECT!");
-    wasHit = true;
-    GameManager.Instance.RegisterHit(300);
-    GameManager.Instance.ShowJudgment("PERFECT", transform.position);
-}
-else if (timingDifference <= greatWindow)
-{
-    Debug.Log("GREAT!");
-    wasHit = true;
-    GameManager.Instance.RegisterHit(200);
-    GameManager.Instance.ShowJudgment("GREAT", transform.position);
-}
-else if (timingDifference <= goodWindow)
-{
-    Debug.Log("GOOD!");
-    wasHit = true;
-    GameManager.Instance.RegisterHit(100);
-    GameManager.Instance.ShowJudgment("GOOD", transform.position);
-}
-else if (timingDifference <= okWindow)
-{
-    Debug.Log("OK!");
-    wasHit = true;
-    GameManager.Instance.RegisterHit(50);
-    GameManager.Instance.ShowJudgment("OK", transform.position);
-}
-else
-{
-    Debug.Log("Too early or too late!");
-}
-}
-    else
-    {
-        Debug.Log("Too early or too late!");
-    }
-}
-            if (wasHit)
-{
-    Destroy(gameObject);
-}
+            resolved = true;
+            Destroy(gameObject);
         }
-public float GetApproachTime()
-{
-    if (songManager != null)
-        return songManager.approachTime;
-
-    return 0.8f;
-}
-
+        else Resolve(0);
     }
 
+    void Resolve(int points)
+    {
+        resolved = true;
+        var game = GameManager.Instance;
+        if (points == 0) game.RegisterMiss(hitFake: isFakeNote);
+        else game.RegisterHit(points);
+
+        string judgment = points switch
+        {
+            300 => "PERFECT",
+            200 => "GREAT",
+            100 => "GOOD",
+            50 => "OK",
+            _ => "MISS"
+        };
+        game.ShowJudgment(judgment, transform.position);
+        Destroy(gameObject);
+    }
+}

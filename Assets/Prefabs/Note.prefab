@@ -107,6 +107,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 21679a0f0a433734fa63e865a2abae83, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Note
+  isFakeNote: 0
 --- !u!58 &5634852599567781961
 CircleCollider2D:
   m_ObjectHideFlags: 0

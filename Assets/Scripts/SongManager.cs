@@ -1,6 +1,8 @@
 
 using UnityEngine;
 
+// Publish this frame's DSP time before spawners, notes and rings read it.
+[DefaultExecutionOrder(-100)]
 public class SongManager : MonoBehaviour
 {
     public AudioSource audioSource;
