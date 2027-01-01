@@ -120,6 +120,7 @@ public void ChangeHP(float amount)
         0f,
         maxHP
     );
+    if (currentHP <= 0 && PlayMods.Has(PlayMod.NoFail)) currentHP = 1;
     if (currentHP <= 0 && song) song.Fail();
 
 

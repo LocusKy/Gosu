@@ -16,10 +16,12 @@ public sealed class MenuBackdrop : MaskableGraphic
         raycastTarget = false;
     }
 
+    bool wasStatic;
     private void Update()
     {
-        if (Application.isPlaying)
-            SetVerticesDirty();
+        bool reduced = GosuSettings.Current.reduced;
+        if (Application.isPlaying && (!reduced || !wasStatic)) SetVerticesDirty();
+        wasStatic = reduced;
     }
 
     protected override void OnPopulateMesh(VertexHelper mesh)

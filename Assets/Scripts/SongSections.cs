@@ -9,11 +9,11 @@ internal static class SongSections
         public float time, power, attack;
     }
 
-    internal static void Apply(List<SongChart.Item> chart, SongManager song, Difficulty level,
+    internal static void Apply(List<SongChart.Item> chart, SongChart.Source song, Difficulty level,
         float[] energy, float[] onset, float chunk, float loud, float accent)
     {
         float beat = song.SecondsPerBeat;
-        float length = song.audioSource.clip.length;
+        float length = song.clip.length;
         var pulses = new List<Pulse>();
         for (int tick = 0; ; tick++)
         {

@@ -128,6 +128,7 @@ public class MainMenu : MonoBehaviour
             caption.fontSizeMin = 20;
             caption.fontSizeMax = size;
             caption.color = tint;
+            caption.overflowMode = TextOverflowModes.Ellipsis;
             caption.text = text;
             caption.raycastTarget = false;
             return caption;
@@ -231,11 +232,13 @@ public class MainMenu : MonoBehaviour
         var rect = (RectTransform)panel.transform;
         float start = panel.alpha;
         float volume = fadingAudio ? fadingAudio.volume : 0;
-        for (float t = 0; t < 1; t += Time.unscaledDeltaTime / (exit ? .18f : .45f))
+        bool reduced = GosuSettings.Current.reduced;
+        float duration = reduced ? .09f : exit ? .18f : .34f;
+        for (float t = 0; t < 1; t += Time.unscaledDeltaTime / duration)
         {
             panel.alpha = Mathf.Lerp(start, exit ? 0 : 1, 1 - Mathf.Pow(1 - t, 3));
             if (fadingAudio) fadingAudio.volume = volume * (1 - t);
-            rect.anchoredPosition = Vector2.down * (32 * (1 - panel.alpha));
+            rect.anchoredPosition = reduced ? Vector2.zero : Vector2.down * (20 * (1 - panel.alpha));
             yield return null;
         }
         panel.alpha = exit ? 0 : 1;

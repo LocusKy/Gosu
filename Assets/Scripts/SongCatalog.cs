@@ -24,7 +24,8 @@ public sealed class SongCatalog : ScriptableObject
     static AudioClip pending;
     internal static Beatmap SelectedMap { get; set; }
     internal static string BoardId(Track track, Beatmap map) =>
-        map == null ? track.id : "custom-" + map.id;
+        (map == null ? track.id : "custom-" + map.id) +
+        (PlayMods.Active == 0 ? "" : "-mods-" + (int)PlayMods.Active);
     public static Difficulty Level { get; set; } = Difficulty.Normal;
 
     static SongCatalog runtime;

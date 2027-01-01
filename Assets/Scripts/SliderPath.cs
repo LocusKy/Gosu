@@ -16,13 +16,16 @@ internal sealed class SliderPath
     ButtonControl held;
     float outsideSince = -1;
 
+    internal static float TravelTime(float duration, bool returns, bool exactDuration) =>
+        exactDuration ? duration : duration * (returns ? ReturnBeats : .85f);
+
     public SliderPath(Transform head, Vector2 end, float duration, bool returns = false, bool exactDuration = false)
     {
         this.head = head;
         Start = head.position;
         End = end;
         this.returns = returns;
-        Duration = exactDuration ? duration : duration * (returns ? ReturnBeats : .85f);
+        Duration = TravelTime(duration, returns, exactDuration);
         camera = Camera.main;
         target = new GameObject("Slider tail").transform;
         target.SetParent(head, false);
@@ -94,7 +97,7 @@ internal sealed class SliderPath
         }
     }
 
-    public bool Follow(float elapsed)
+    public bool Follow(float elapsed, float rate)
     {
         if (!held.device.added || !held.isPressed || Mouse.current == null || !camera) return false;
         Move(elapsed);
@@ -104,7 +107,7 @@ internal sealed class SliderPath
             (ray.GetPoint(d) - head.position).sqrMagnitude <= Note.HitRadius * Note.HitRadius;
         if (inside) outsideSince = -1;
         else if (outsideSince < 0) outsideSince = elapsed;
-        return inside || (elapsed < Duration && elapsed - outsideSince < .075f);
+        return inside || (elapsed < Duration && elapsed - outsideSince < .075f * rate);
     }
 
     internal bool ReadyToContinue()

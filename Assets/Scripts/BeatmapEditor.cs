@@ -23,10 +23,12 @@ internal sealed class BeatmapEditor : MonoBehaviour
     BeatmapTimeline timeline;
     BeatmapField field;
     TMP_InputField nameBox;
+    TextMeshProUGUI difficultyRating;
     TextMeshProUGUI clock, play, snap, selected, timing, duration, location, message, count, type;
     readonly MenuSurface[] tools = new MenuSurface[3];
     readonly string[] kinds = { "Circle", "Slider", "Fake" };
     bool playing;
+    int lastEditFrame = -1;
     float discardUntil;
 
     TextMeshProUGUI Label(string text, float x, float y, float width, float size, Color tint) =>
@@ -50,6 +52,7 @@ internal sealed class BeatmapEditor : MonoBehaviour
         Map = map;
         close = onClose;
         Scale();
+        gameObject.AddComponent<ScreenReveal>();
         audioTrack = gameObject.AddComponent<AudioSource>();
         audioTrack.playOnAwake = false;
         audioTrack.clip = track.clip;
@@ -66,7 +69,8 @@ internal sealed class BeatmapEditor : MonoBehaviour
         Button("Save & play", 631, 409, 254, () => Save(true), true);
         Label(track.title, -587, 308, 318, 31, Color.white).richText = false;
         Label($"{map.level}     /     {map.bpm:0.#} BPM", -587, 264, 314, 22, Lilac);
-        Label("PLACE", -587, 195, 295, 19, Gold);
+        difficultyRating = Label("", -587, 225, 300, 21, Gold);
+        Label("PLACE", -587, 182, 295, 18, Muted);
         for (int i = 0; i < tools.Length; i++)
         {
             int k = i;
@@ -114,6 +118,7 @@ internal sealed class BeatmapEditor : MonoBehaviour
 
     void CommitTitle()
     {
+        lastEditFrame = Time.frameCount;
         Map.Rename(nameBox.text.Replace("<","").Replace(">",""));
         nameBox.SetTextWithoutNotify(Map.title);
         Refresh();
@@ -140,6 +145,7 @@ internal sealed class BeatmapEditor : MonoBehaviour
     void Refresh()
     {
         Draw();
+        difficultyRating.text = $"Base   {ChartRating.Calculate(Map.notes, Map.level, 1, true):0.00} / 15 stars";
         count.text = $"{Map.notes.Count} notes" + (Map.Dirty ? "    /    Unsaved" : "");
         snap.text = Step > 0 ? $"Snap    1 / {divisions[grid]} beat" : "Snap    Off";
         bool has = Selected >= 0;
@@ -220,6 +226,7 @@ internal sealed class BeatmapEditor : MonoBehaviour
             }
         Hint();
         Select(Map.Put(index, item));
+        MenuSounds.Play(MenuSounds.Cue.Place);
     }
 
     void Adjust(int direction, bool length)
@@ -256,6 +263,7 @@ internal sealed class BeatmapEditor : MonoBehaviour
     {
         if (index < 0) return;
         Map.Remove(index);
+        MenuSounds.Play(MenuSounds.Cue.Remove);
         Selected = -1;
         Hint();
         Refresh();
@@ -275,6 +283,7 @@ internal sealed class BeatmapEditor : MonoBehaviour
         CommitTitle();
         if (!Map.Save(Length, out var error)) { message.text = error; return; }
         discardUntil = 0;
+        MenuSounds.Play(MenuSounds.Cue.Save);
         message.text = "Saved locally    /    " + Map.title;
         Refresh();
         if (launch) Exit(true);
@@ -310,7 +319,7 @@ internal sealed class BeatmapEditor : MonoBehaviour
             Draw();
         }
         var k = Keyboard.current;
-        if (k == null || nameBox.isFocused) return;
+        if (k == null || nameBox.isFocused || lastEditFrame == Time.frameCount) return;
         if (k.ctrlKey.isPressed || k.leftMetaKey.isPressed || k.rightMetaKey.isPressed)
         {
             if (k.zKey.wasPressedThisFrame) History(k.shiftKey.isPressed);

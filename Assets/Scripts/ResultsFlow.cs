@@ -14,8 +14,7 @@ internal static class ResultsFlow
         // A scheduled source can report playing before the first sample.
         // Paused playback alone must not end a run.
         while (song.Paused || AudioSettings.dspTime < song.songStartDSPTime ||
-               source.isPlaying || source.timeSamples > 0 ||
-               song.songTime * source.pitch < clip.length)
+               source.isPlaying || song.songTime < clip.length)
             yield return null;
 
         // Note.Update continues against DSP time past the last audio sample.

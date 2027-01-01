@@ -43,6 +43,7 @@ internal static class NoteSkin
         bool fake = note.isFakeNote;
         var face = note.GetComponent<SpriteRenderer>();
         face.sprite = fake ? pink : lilac;
+        if (PlayMods.Has(PlayMod.NoRings)) return;
         var ring = new GameObject("Orbit").AddComponent<SpriteRenderer>();
         ring.gameObject.layer = note.gameObject.layer;
         ring.transform.SetParent(approach, false);

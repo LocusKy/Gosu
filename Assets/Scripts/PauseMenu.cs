@@ -60,14 +60,16 @@ public sealed class PauseMenu : MonoBehaviour
         panel.anchorMin = Vector2.zero;
         panel.anchorMax = Vector2.one;
         overlay.AddComponent<Image>().color = new Color32(18, 10, 30, 237);
+        var actions = Box(panel, "Pause options", 0, 720, 720);
+        actions.gameObject.AddComponent<ScreenReveal>();
         var body = game.scoreText.font;
-        Label(panel, "Paused", 245, 88, GosuPalette.Lilac, SongCatalog.Load().resultsHeading);
-        Label(panel, SongCatalog.Level.ToString(), 164, 28, Color.white, body);
+        Label(actions, "Paused", 245, 88, GosuPalette.Lilac, SongCatalog.Load().resultsHeading);
+        Label(actions, SongCatalog.Level + $"   /   {song.Stars:0.00} stars" + PlayMods.Suffix, 164, 25, Color.white, body);
         string[] names = { "Resume", "Restart", "Song Selection", "Settings", "Quit to Home" };
         for (int i = 0; i < names.Length; i++)
         {
             int choice = i;
-            var obj = Box(panel, names[i], 76 - 94 * i, 430, 78).gameObject;
+            var obj = Box(actions, names[i], 76 - 94 * i, 430, 78).gameObject;
             var surface = obj.AddComponent<MenuSurface>();
             surface.Init(i == 0);
             var button = obj.AddComponent<Button>();

@@ -8,6 +8,7 @@ using UnityEngine.UI;
 public sealed class PlayerStats : MonoBehaviour
 {
     RectTransform layout;
+    ScrollRect ranks;
     TMP_FontAsset body, display;
     System.Action closed;
     static readonly Color32 Gold = GosuPalette.Gold;
@@ -38,6 +39,7 @@ public sealed class PlayerStats : MonoBehaviour
         page.display = catalog.resultsHeading;
         page.body = sample ? sample.font : page.display;
         page.Build(catalog);
+        page.layout.gameObject.AddComponent<ScreenReveal>();
     }
 
     void Label(string text, float x, float y, float width, float size, Color tint,
@@ -49,6 +51,7 @@ public sealed class PlayerStats : MonoBehaviour
         label.color = tint;
         label.alignment = left ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Center;
         label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.overflowMode = TextOverflowModes.Ellipsis;
         label.enableAutoSizing = true;
         label.fontSizeMax = size;
         label.fontSizeMin = size * .55f;
@@ -87,7 +90,7 @@ public sealed class PlayerStats : MonoBehaviour
         button.onClick.AddListener(Close);
         back.AddComponent<MenuFeedback>();
         Label("Back", 0, 0, 160, 28, GosuPalette.Ink, parent: back.transform);
-        EventSystem.current?.SetSelectedGameObject(null);
+        EventSystem.current?.SetSelectedGameObject(back);
 
         string[] labels = { "TOTAL PLAYS", "COMPLETIONS", "SONGS CLEARED", "HIGHEST COMBO" };
         string[] values = { data.plays.ToString(), data.clears.ToString(), songs.Count.ToString(), data.highestCombo + "x" };
@@ -102,18 +105,41 @@ public sealed class PlayerStats : MonoBehaviour
         for (int i = 0; i < 3; i++)
             Label(((Difficulty)i).ToString(), -244 + i * 123, 54, 118, 22, Muted);
 
-        float spacing = Mathf.Min(68, 410f / Mathf.Max(1, catalog.tracks.Length));
+        // A growing import library should never shrink the rank labels.
+        const float spacing = 65, height = 390;
+        var viewport = Box(layout, "Rank list", -350, 16 - height / 2, 730, height);
+        viewport.gameObject.AddComponent<Image>().color = Color.clear;
+        viewport.gameObject.AddComponent<RectMask2D>();
+        ranks = viewport.gameObject.AddComponent<ScrollRect>();
+        ranks.horizontal = false;
+        ranks.inertia = !GosuSettings.Current.reduced;
+        ranks.movementType = ScrollRect.MovementType.Clamped;
+        ranks.scrollSensitivity = spacing;
+        ranks.viewport = viewport;
+        var list = Box(viewport, "Songs", 0, 0, 730, Mathf.Max(height, catalog.tracks.Length * spacing));
+        list.anchorMin = list.anchorMax = list.pivot = new Vector2(.5f, 1);
+        list.anchoredPosition = Vector2.zero;
+        ranks.content = list;
+        if (list.sizeDelta.y > height)
+            Label("Scroll or use Up / Down for more songs", -350, -405, 730, 20, Muted);
         for (int i = 0; i < catalog.tracks.Length; i++)
         {
             var track = catalog.tracks[i];
-            float y = 19 - spacing * (i + .5f);
-            Label(track.title, -516, y, 388, Mathf.Min(27, spacing * .54f), Color.white, true);
+            float y = list.sizeDelta.y / 2 - spacing * (i + .5f);
+            Label(track.title, -166, y, 388, 27, Color.white, true, parent: list);
             for (int j = 0; j < 3; j++)
             {
-                var board = data.boards.Find(b => b.id == track.id && b.level == (Difficulty)j);
-                string rank = board != null && board.clears > 0 ? board.bestRank : "-";
-                Label(rank, -244 + j * 123, y, 96, Mathf.Min(34, spacing * .6f),
-                    rank == "S" ? Gold : rank == "-" ? Muted : Lilac, heading: true);
+                string rank = "-";
+                const string grades = "SABCD-";
+                foreach (var board in data.boards)
+                {
+                    if (board.clears == 0 || board.level != (Difficulty)j ||
+                        (board.id != track.id && board.songId != track.id)) continue;
+                    if (!string.IsNullOrEmpty(board.bestRank) && grades.IndexOf(board.bestRank) < grades.IndexOf(rank))
+                        rank = board.bestRank;
+                }
+                Label(rank, 106 + j * 123, y, 96, 34,
+                    rank == "S" ? Gold : rank == "-" ? Muted : Lilac, heading: true, parent: list);
             }
         }
 
@@ -145,7 +171,15 @@ public sealed class PlayerStats : MonoBehaviour
 
     void LateUpdate()
     {
-        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Close();
+        var key = Keyboard.current;
+        if (key == null) return;
+        if (key.escapeKey.wasPressedThisFrame) { Close(); return; }
+        float extra = ranks.content.rect.height - ranks.viewport.rect.height;
+        if (extra <= 0) return;
+        int direction = key.downArrowKey.wasPressedThisFrame ? 1 : key.upArrowKey.wasPressedThisFrame ? -1 : 0;
+        if (direction == 0) return;
+        ranks.StopMovement();
+        ranks.verticalNormalizedPosition = Mathf.Clamp01(ranks.verticalNormalizedPosition - direction * ranks.scrollSensitivity / extra);
     }
 
     void Close()

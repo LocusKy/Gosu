@@ -10,7 +10,8 @@ internal sealed class GosuSettings
     public Sample hitSound;
     internal AudioClip HitClip() => Resources.Load<AudioClip>(hitSound == Sample.Normal ? "GosuHit" : "Gosu" + hitSound);
 
-    public int master = 100, music = 100, latency;
+    public int master = 100, music = 100, effects = 100, latency;
+    internal float EffectsGain => Mathf.Clamp01(effects / 100f);
     public Key first = Key.Q, second = Key.W;
     public bool reduced, fullscreen;
     public int width, height;

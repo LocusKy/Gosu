@@ -4,7 +4,8 @@ using UnityEngine.InputSystem.Controls;
 public class Note : MonoBehaviour
 {
     public bool isFakeNote;
-    public static float Size => SongCatalog.Level switch
+    public static float Size => SizeFor(SongCatalog.Level);
+    internal static float SizeFor(Difficulty level) => level switch
     {
         Difficulty.Easy => 1.30f,
         Difficulty.Normal => 1.14f,
@@ -40,7 +41,7 @@ public class Note : MonoBehaviour
     public float GetNoteTime() => songManager.songTime - scheduledHitTime + GetApproachTime();
     public float GetApproachTime() => songManager.Approach;
 
-    // Signed error is in song seconds. Negative means early.
+    // Signed error is in real seconds. Negative means early.
     internal static int Points(double error)
     {
         double distance = System.Math.Abs(error);
@@ -56,7 +57,7 @@ public class Note : MonoBehaviour
         if (resolved || songManager.Finished || (position - (Vector2)transform.position).sqrMagnitude > HitRadius * HitRadius)
             return false;
 
-        double error = songSeconds - scheduledHitTime;
+        double error = (songSeconds - scheduledHitTime) / songManager.Rate;
         if (error < -EarlyMissWindow || error > LateWindow) return false;
 
         if (heldPoints > 0) return false;
@@ -78,11 +79,11 @@ public class Note : MonoBehaviour
         float elapsed = songManager.songTime - scheduledHitTime;
         if (heldPoints > 0)
         {
-            if (!slider.Follow(elapsed)) Resolve(0);
+            if (!slider.Follow(elapsed, songManager.Rate)) Resolve(0);
             else if (elapsed >= slider.Duration) Resolve(heldPoints);
             return;
         }
-        if (elapsed <= LateWindow) return;
+        if (elapsed <= LateWindow * songManager.Rate) return;
         if (isFakeNote)
         {
             resolved = true;

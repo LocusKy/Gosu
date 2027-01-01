@@ -115,8 +115,14 @@ public sealed class ResultsView : MonoBehaviour
         display = heading;
         regular = body;
         layout = Box(transform, "Results layout", 0, 0, 1600, 940);
+        layout.gameObject.AddComponent<ScreenReveal>();
         Resize();
-        Label(layout, "Heading", "RESULTS    /    " + SongCatalog.Level.ToString().ToUpperInvariant(),
+        string map = SongCatalog.SelectedMap?.title;
+        var song = FindAnyObjectByType<SongManager>();
+        string stars = song ? $"    /    {song.Stars:0.00} STARS" : "";
+        string headingText = "RESULTS    /    " + SongCatalog.Level.ToString().ToUpperInvariant() + stars + PlayMods.Suffix;
+        if (!string.IsNullOrEmpty(map)) headingText += "    /    " + map;
+        Label(layout, "Heading", headingText,
             -405, 380, 680, 24, GosuPalette.Gold).alignment = TextAlignmentOptions.Left;
         Label(layout, "Track", trackTitle, -405, -183, 680, 66, Color.white, true).alignment = TextAlignmentOptions.Left;
         Label(layout, "Artist", artist, -405, -244, 680, 29, Lilac).alignment = TextAlignmentOptions.Left;

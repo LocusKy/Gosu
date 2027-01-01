@@ -83,7 +83,7 @@ public sealed class GameplayHud : MonoBehaviour
         display = catalog.resultsHeading ? catalog.resultsHeading : body;
         var clip = song.audioSource.clip;
         duration = clip.length;
-        totalTime = TimeLabel(Mathf.FloorToInt(duration));
+        totalTime = TimeLabel(Mathf.FloorToInt(duration / song.Rate));
         var track = System.Array.Find(catalog.tracks, t => t.clip == clip);
         Backdrop(Camera.main);
 
@@ -100,7 +100,7 @@ public sealed class GameplayHud : MonoBehaviour
         Label("0x", Bottom, 0, 154, 460, 82, GosuPalette.Gold, TextAlignmentOptions.Center, game.comboText, true);
         comboCaption = Label("C O M B O", Bottom, 0, 96, 330, 22, Quiet, TextAlignmentOptions.Center);
         Label(track?.title ?? clip.name, Vector2.zero, 320, 83, 520, 29, Color.white, TextAlignmentOptions.Left);
-        Label(SongCatalog.Level + "   /   Esc to pause", Vector2.zero, 320, 120, 520, 22, Quiet, TextAlignmentOptions.Left);
+        Label(SongCatalog.Level + PlayMods.Suffix + "   /   Esc to pause", Vector2.zero, 320, 120, 520, 22, Quiet, TextAlignmentOptions.Left);
         clock = Label("", Vector2.right, -212, 83, 304, 26, Quiet, TextAlignmentOptions.Right);
         timeline = Pill(root, "Song timeline", Bottom, 0, 43, 100, 8, Rail).rectTransform;
         var start = new Vector2(0, .5f);
@@ -135,9 +135,13 @@ public sealed class GameplayHud : MonoBehaviour
     {
         if (!root || !song) return;
         string grade = ResultsFlow.Rank(game.CalculateAccuracy());
-        if (rank.text != grade) rank.text = grade;
+        if (rank.text != grade)
+        {
+            rank.text = grade;
+            rank.color = grade == "S" ? GosuPalette.Gold : grade == "D" ? Rose : Lilac;
+        }
         float target = Mathf.Clamp01(game.currentHP / Mathf.Max(1, game.maxHP));
-        shownHp = Mathf.MoveTowards(shownHp, target, Time.deltaTime * 1.8f);
+        shownHp = GosuSettings.Current.reduced ? target : Mathf.MoveTowards(shownHp, target, Time.deltaTime * 1.8f);
         Color tint = Color.Lerp(Rose, Lilac, Mathf.InverseLerp(.25f, .5f, shownHp));
         for (int i = 0; i < segments.Length; i++)
             segments[i].color = Color.Lerp(Rail, tint, Mathf.Clamp01(shownHp * 10 - i));
@@ -154,7 +158,7 @@ public sealed class GameplayHud : MonoBehaviour
             pulse = GosuSettings.Current.reduced ? 0 : 1;
             lastCombo = game.combo;
         }
-        pulse = Mathf.MoveTowards(pulse, 0, Time.deltaTime * 4);
+        pulse = GosuSettings.Current.reduced ? 0 : Mathf.MoveTowards(pulse, 0, Time.deltaTime * 4);
         game.comboText.rectTransform.localScale = Vector3.one * (1 + .21f * pulse * pulse);
         game.comboText.color = Color.Lerp(lastCombo == 0 ? Quiet : GosuPalette.Gold, lastCombo == 0 ? Rose : Color.white, pulse);
         comboCaption.color = Color.Lerp(Quiet, Lilac, pulse);
@@ -166,7 +170,7 @@ public sealed class GameplayHud : MonoBehaviour
         progress.sizeDelta = new Vector2(Mathf.Max(8, x), 8);
         progress.anchoredPosition = new Vector2(x * .5f, 0);
         cursor.anchoredPosition = new Vector2(x, 0);
-        int second = Mathf.FloorToInt(elapsed);
+        int second = Mathf.FloorToInt(elapsed / song.Rate);
         if (second == lastSecond) return;
         lastSecond = second;
         clock.text = TimeLabel(second) + "  /  " + totalTime;

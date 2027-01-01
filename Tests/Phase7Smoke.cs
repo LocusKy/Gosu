@@ -65,7 +65,7 @@ public static class Phase7Smoke
                 EditorApplication.Exit(2);
                 yield break;
             }
-            yield return null;
+            yield return test.Current;
         }
         Debug.Log("P7 PASS");
         EditorApplication.Exit(0);
@@ -86,10 +86,97 @@ public static class Phase7Smoke
     }
     static IEnumerator Test()
     {
+        Mark("volume and motion settings");
+        PlayerPrefs.SetString("Gosu.Settings.1", "{\"master\":90,\"music\":75}");
+        GosuSettings.Load();
+        Check(GosuSettings.Current.effects==100,"old preferences retain full effects");
+        while(!Click("Settings")) yield return null;
+        yield return null;
+        var options=Object.FindAnyObjectByType<SettingsPanel>();
+        void Adjust(string caption,int direction)
+        {
+            var label=Array.Find(options.GetComponentsInChildren<TMP_Text>(),t=>t.text==caption);
+            var button=Array.Find(options.GetComponentsInChildren<Button>(),b=>b.name==(direction<0?"-":"+") &&
+                Mathf.Abs(b.transform.localPosition.y-label.transform.localPosition.y)<1);
+            Check(button && button.IsInteractable(),"adjust "+caption);
+            button.onClick.Invoke();
+        }
+        Adjust("Sound effects",-1);
+        Adjust("Reduced motion",1);
+        Check(Click("Save & back"),"settings close");
+        yield return null;
+        GosuSettings.Load();
+        var prefs=GosuSettings.Current;
+        Check(prefs.effects==95 && prefs.master==90 && prefs.music==75 && prefs.reduced,"independent saved effects");
+        Check(Click("Settings"),"reopen settings");
+        options=Object.FindAnyObjectByType<SettingsPanel>();
+        Check(options.GetComponentInChildren<ScreenReveal>().GetComponent<CanvasGroup>().alpha==1,"reduced motion");
+        Check(Click("Defaults"),"reset settings");
+        Check(Click("Save & back"),"save defaults");
+        yield return null;
+        Check(GosuSettings.Current.effects==100 && !GosuSettings.Current.reduced,"reset effects");
         Mark("menu");
         while(!Click("PlayButton")) yield return null;
         Mark("browser");
-        while(!Click("New map")) yield return null;
+        while(!Click("Player stats")) yield return null;
+        yield return null;
+        var list=Object.FindAnyObjectByType<PlayerStats>().GetComponentInChildren<ScrollRect>();
+        Check(list.content.rect.height>=list.viewport.rect.height && Click("Close stats"),"rank viewport");
+        yield return null;
+        Mark("star ratings");
+        float RateTest(float interval, float distance, float speed)
+        {
+            var notes=new System.Collections.Generic.List<SongChart.Item>();
+            for(int i=0;i<32;i++)
+                notes.Add(new SongChart.Item { time=i*interval, head=Vector2.right*(i%2*distance) });
+            return ChartRating.Calculate(notes,Difficulty.Normal,speed,true);
+        }
+        Check(RateTest(.3f,3,1)>RateTest(.3f,1,1),"jump rating");
+        Check(RateTest(.2f,1,1)>RateTest(.5f,1,1),"density rating");
+        Check(RateTest(.3f,1,1.5f)>RateTest(.3f,1,1),"speed rating");
+        Check(RateTest(.04f,6,1)==15 && ChartRating.Calculate(null,Difficulty.Easy,1,false)==0,"star limits");
+        string Rating(string name) => GameObject.Find(name+" rating").GetComponent<TMP_Text>().text;
+        foreach(var entry in SongCatalog.Load().tracks)
+        {
+            if(entry.local!=null) continue;
+            Check(Click(entry.title),"select for rating");
+            while(Rating("Easy")=="..." || Rating("Normal")=="..." || Rating("Hard")=="...") yield return null;
+            Check(Rating("Easy")!="-" && Rating("Hard")!="-","built-in chart ratings");
+            Debug.Log($"Stars {entry.title} {Rating("Easy")} / {Rating("Normal")} / {Rating("Hard")}");
+        }
+        Check(Click(SongCatalog.Load().tracks[1].title),"return to test song");
+        while(Rating("Normal")=="...") yield return null;
+        string originalRating=Rating("Normal");
+        Check(Click("Modifiers") && Click("Slow Time"),"slow rating");
+        float NormalStars() => float.Parse(Rating("Normal").Split(' ')[0]);
+        float slower=NormalStars();
+        Check(Click("Double Time"),"double rating");
+        float faster=NormalStars();
+        Check(Click("Clear mods") && Click("Done"),"reset speed");
+        Check(slower<NormalStars() && NormalStars()<faster,"rating tracks speed");
+        Debug.Log($"Stars speed {slower} / {NormalStars()} / {faster}");
+        yield return null;
+        Check(Click("Hard") && Click("Easy") && Click("Normal"),"switch difficulty");
+        Check(Rating("Normal")==originalRating,"repeatable rating");
+        Check(Click("Leaderboard") && Click("Personal plays") && Click("Preview"),"browser tabs");
+        Check(Click("Sort") && Click("Title"),"sort by title");
+        yield return null;
+        Check(Click("Sort") && Click("Catalog"),"restore catalog");
+        yield return null;
+        Check(!GameObject.Find("Switch map") && !GameObject.Find("Map tools"),"old footer controls removed");
+        var context = GameObject.Find(SongCatalog.Load().tracks[1].title).GetComponent<MapContextClick>();
+        context.OnPointerClick(new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
+            {button=UnityEngine.EventSystems.PointerEventData.InputButton.Right});
+        Check(Click("New beatmap") && Click("Choose from library"),"map audio library");
+        yield return null;
+        var alternate=SongCatalog.Load().tracks[0];
+        Check(Click(alternate.title+"    /    "+alternate.artist),"choose different recording");
+        while(!Object.FindAnyObjectByType<BeatmapEditor>()) yield return null;
+        Check(Object.FindAnyObjectByType<BeatmapEditor>().Map.songId==alternate.id,"alternate chart");
+        Check(Click("Library"),"leave empty chart");
+        yield return null;
+        Check(Click(SongCatalog.Load().tracks[1].title),"select original");
+        Check(Click("Create Beatmap") && Click("Use this song"),"new map");
         Mark("editor");
         BeatmapEditor ed;
         while(!(ed=Object.FindAnyObjectByType<BeatmapEditor>())) yield return null;
@@ -164,7 +251,10 @@ public static class Phase7Smoke
         Mark("library");
         Check(Click("Library"),"return to library");
         yield return null;
-        while(!Click("Edit map")) yield return null;
+        context.OnPointerClick(new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
+            {button=UnityEngine.EventSystems.PointerEventData.InputButton.Right});
+        string customRating=Rating("Normal");
+        Check(Click("Edit map"),"edit saved map");
         yield return null;
         while(!(ed=Object.FindAnyObjectByType<BeatmapEditor>())) yield return null;
         Check(ed.Map.id==map.id && ed.Map.notes.Count==3,"reopen saved map");
@@ -178,6 +268,7 @@ public static class Phase7Smoke
         int index=Array.FindIndex(catalog.tracks,t=>t.id==map.songId);
         var track=catalog.tracks[index];
         Check(game.audioSource.clip==track.clip,"clip");
+        Check(customRating==$"{game.Stars:0.00} stars","custom rating matches gameplay");
         Mark("spawning");
         bool head=false, fakeSpawn=false, tail=false;
         double until=Time.realtimeSinceStartupAsDouble+5;
@@ -217,6 +308,73 @@ public static class Phase7Smoke
         game=Object.FindAnyObjectByType<SongManager>();
         Check(game && game.Custom==null && game.Chart.Count>3 && game.audioSource.clip==track.clip,"automatic chart");
         Debug.Log("P7 automatic notes "+game.Chart.Count);
+        Check(originalRating==$"{game.Stars:0.00} stars","automatic rating matches gameplay");
+        Mark("paused effects");
+        var pause=game.GetComponent<PauseMenu>();
+        float music=game.audioSource.volume;
+        pause.Open();
+        yield return null;
+        Check(game.Paused && AudioListener.pause && Click("Settings"),"pause settings");
+        options=Object.FindAnyObjectByType<SettingsPanel>();
+        for(int i=0;i<20;i++) Adjust("Sound effects",-1);
+        Check(Click("Save & back"),"apply muted effects");
+        yield return null;
+        var fx=Array.Find(game.GetComponents<AudioSource>(),src=>src!=game.audioSource && !src.clip);
+        Check(fx && fx.volume==0 && game.audioSource.volume==music && music>0,"SFX mute independent of music");
+        Check(Click("Resume"),"resume");
+        yield return null;
+        yield return null;
+        Check(!game.Paused && !AudioListener.pause && Time.timeScale==1,"pause restored");
+        GosuSettings.Save(GosuSettings.Defaults());
+        Check(fx.volume==1,"effects restored");
+        Mark("failure and retry");
+        GameManager.Instance.ChangeHP(-1000);
+        while(!Click("Retry")) yield return null;
+        while(game) yield return null;
+        yield return null;
+        game=Object.FindAnyObjectByType<SongManager>();
+        Check(game && !game.Finished && game.audioSource.pitch==1,"retry restored");
+        Mark("results navigation");
+        game.Chart.Clear();
+        // Jump past the first note in a single frame, before the audio start.
+        game.Chart.Add(new SongChart.Item { time = 1, head = Vector2.zero });
+        int misses = GameManager.Instance.misses;
+        game.songStartDSPTime = AudioSettings.dspTime - 2;
+        yield return null;
+        yield return null;
+        Check(GameManager.Instance.misses == misses + 1, "overdue note resolves once");
+        GameManager.Instance.RegisterHit(300);
+        game.audioSource.Stop();
+        game.songStartDSPTime=AudioSettings.dspTime-game.audioSource.clip.length-1;
+        while(!Object.FindAnyObjectByType<ResultsView>()) yield return null;
+        while(!Click("Song Selection")) yield return null;
+        while(!Object.FindAnyObjectByType<SongBrowser>()) yield return null;
+        Check(!AudioListener.pause && Time.timeScale==1,"library restored");
+        Mark("modifiers");
+        Check(Click("Modifiers") && Click("Slow Time") && PlayMods.Rate==.75f,"slow time");
+        Check(Click("Double Time") && !PlayMods.Has(PlayMod.SlowTime),"speed exclusivity");
+        Check(Click("No Fail") && Click("Mirror") && Click("Flip") && Click("No Rings"),"stack modifiers");
+        var transformed=PlayMods.TransformChart(map.notes);
+        Check(transformed[0].head.x==-map.notes[0].head.x && Mathf.Abs(transformed[2].tail.y+.59f)<.001f,"mirror and flip");
+        Check(SongCatalog.BoardId(track,map)!=key && SongCatalog.BoardId(track,null)!=track.id,"mod board isolation");
+        Check(Click("Done"),"close mods");
+        yield return null;
+        Check(Click("Play"),"launch mods");
+        while(SceneManager.GetActiveScene().name!="gosu") yield return null;
+        yield return null;
+        game=Object.FindAnyObjectByType<SongManager>();
+        Check(game && game.Rate==1.5f && game.audioSource.pitch==1.5f,"double time");
+        GameManager.Instance.ChangeHP(-1000);
+        Check(!game.Finished && GameManager.Instance.currentHP==1,"no fail");
+        while(game.songTime<2f) yield return null;
+        float drift=Mathf.Abs(game.songTime-game.audioSource.timeSamples/(float)game.audioSource.clip.frequency);
+        Debug.Log("P7 speed drift seconds "+drift);
+        Check(drift<.15f,"DSP drift");
+        game.GetComponent<PauseMenu>().Open();
+        Check(Click("Song Selection"),"leave modified play");
+        while(!Object.FindAnyObjectByType<SongBrowser>()) yield return null;
+        Check(Click("Modifiers") && Click("Clear mods") && Click("Done"),"clear mods");
+        Check(PlayMods.Rate==1 && SongCatalog.BoardId(track,map)==key,"standard scores restored");
     }
 }
 public class Phase7Driver : MonoBehaviour {}

@@ -15,7 +15,7 @@ public sealed class SettingsPanel : MonoBehaviour
     RectTransform layout;
     GosuSettings draft;
     readonly List<Vector2Int> sizes = new();
-    readonly TextMeshProUGUI[] values = new TextMeshProUGUI[9];
+    readonly TextMeshProUGUI[] values = new TextMeshProUGUI[10];
     TextMeshProUGUI hint;
     int capture = -1, captureFrame;
     AudioSource click;
@@ -57,7 +57,11 @@ public sealed class SettingsPanel : MonoBehaviour
     {
         var label = Box(parent, "Label", x, y, width, size * 1.6f).gameObject.AddComponent<TextMeshProUGUI>();
         label.font = font;
-        label.fontSize = size;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        label.enableAutoSizing = true;
+        label.fontSizeMax = size;
+        label.fontSizeMin = size * .72f;
+        label.overflowMode = TextOverflowModes.Ellipsis;
         label.color = tint;
         label.alignment = TextAlignmentOptions.Center;
         label.text = text;
@@ -94,18 +98,19 @@ public sealed class SettingsPanel : MonoBehaviour
         click = gameObject.AddComponent<AudioSource>();
         click.ignoreListenerPause = true;
         click.clip = Resources.Load<AudioClip>("GosuHit");
-        click.volume = .45f;
+        click.playOnAwake = false;
         layout = Box(transform, "Options", 0, 0, 900, 920);
         Text(layout, "Settings", 0, 395, 800, 72, GosuPalette.Lilac).font = SongCatalog.Load().resultsHeading;
-        string[] names = { "Master volume", "Music volume", "Audio offset", "First key", "Second key",
+        string[] names = { "Master volume", "Music volume", "Sound effects", "Audio offset", "First key", "Second key",
             "Resolution", "Fullscreen", "Reduced motion", "Hit sound" };
         for (int i = 0; i < names.Length; i++)
         {
             int row = i;
-            float y = 297 - 66 * i;
+            float y = 301 - 62 * i;
             Text(layout, names[i], -220, y, 310, 29, Color.white).alignment = TextAlignmentOptions.Left;
-            values[i] = Text(layout, "", 174, y, 265, 26, GosuPalette.Gold);
-            if (i == 3 || i == 4)
+            bool binding = i == 4 || i == 5;
+            values[i] = Text(layout, "", binding ? 115 : 174, y, binding ? 250 : 265, 26, GosuPalette.Gold);
+            if (binding)
                 Action("Rebind", 337, y, 132, () => { capture = row; captureFrame = Time.frameCount; EventSystem.current.SetSelectedGameObject(null); Refresh(); });
             else
             {
@@ -113,19 +118,22 @@ public sealed class SettingsPanel : MonoBehaviour
                 Action("+", 344, y, 66, () => Change(row, 1));
             }
         }
-        hint = Text(layout, "", 0, -306, 930, 22, GosuPalette.Lilac);
+        hint = Text(layout, "", 0, -316, 930, 22, GosuPalette.Lilac);
         Action("Defaults", -280, -388, 200, () => { draft = GosuSettings.Defaults(); Refresh(); });
         Action("Calibrate", 0, -388, 230, BeginCalibration);
         var done = Action("Save & back", 280, -388, 220, Close, true);
         EventSystem.current.SetSelectedGameObject(done.gameObject);
         Refresh();
         Fit();
+        layout.gameObject.AddComponent<ScreenReveal>();
     }
 
     void Refresh()
     {
         AudioListener.volume = draft.master / 100f;
-        string[] items = { draft.master + "%", draft.music + "%", draft.latency.ToString("+0;-0;0") + " ms",
+        MenuSounds.PreviewGain = draft.EffectsGain;
+        click.volume = .45f * draft.EffectsGain;
+        string[] items = { draft.master + "%", draft.music + "%", draft.effects + "%", draft.latency.ToString("+0;-0;0") + " ms",
             draft.first.ToString(), draft.second.ToString(), $"{draft.width} x {draft.height}",
             draft.fullscreen ? "On" : "Off", draft.reduced ? "On" : "Off", "Skin / " + draft.hitSound };
         for (int i = 0; i < items.Length; i++) values[i].text = i == capture ? "Press a key" : items[i];
@@ -139,26 +147,27 @@ public sealed class SettingsPanel : MonoBehaviour
         {
             case 0: draft.master = Mathf.Clamp(draft.master + delta * 5, 0, 100); break;
             case 1: draft.music = Mathf.Clamp(draft.music + delta * 5, 0, 100); break;
-            case 2: draft.latency = Mathf.Clamp(draft.latency + delta * 5, -250, 250); break;
-            case 5:
+            case 2: draft.effects = Mathf.Clamp(draft.effects + delta * 5, 0, 100); break;
+            case 3: draft.latency = Mathf.Clamp(draft.latency + delta * 5, -250, 250); break;
+            case 6:
                 int index = sizes.IndexOf(new Vector2Int(draft.width, draft.height));
                 var size = sizes[(index + delta + sizes.Count) % sizes.Count];
                 draft.width = size.x;
                 draft.height = size.y;
                 break;
-            case 6: draft.fullscreen = !draft.fullscreen; break;
-            case 7: draft.reduced = !draft.reduced; break;
-            case 8:
+            case 7: draft.fullscreen = !draft.fullscreen; break;
+            case 8: draft.reduced = !draft.reduced; break;
+            case 9:
                 draft.hitSound = (GosuSettings.Sample)(((int)draft.hitSound + delta + 3) % 3);
-                click.PlayOneShot(draft.HitClip());
                 break;
         }
         Refresh();
+        if (row == 2 || row == 9) click.PlayOneShot(draft.HitClip());
     }
 
     void BeginCalibration()
     {
-        if (draft.master == 0) { hint.text = "Raise master volume to hear the clicks."; return; }
+        if (draft.master == 0 || draft.effects == 0) { hint.text = "Raise master and sound effects volume to hear the clicks."; return; }
         samples.Clear();
         measuring = true;
         beats = 0;
@@ -196,12 +205,12 @@ public sealed class SettingsPanel : MonoBehaviour
             foreach (var key in kb.allKeys)
             {
                 if (!key.wasPressedThisFrame || key.keyCode == Key.None) continue;
-                if (key.keyCode == (capture == 3 ? draft.second : draft.first))
+                if (key.keyCode == (capture == 4 ? draft.second : draft.first))
                 {
                     hint.text = "Already assigned. Choose another key.";
                     return;
                 }
-                if (capture == 3) draft.first = key.keyCode;
+                if (capture == 4) draft.first = key.keyCode;
                 else draft.second = key.keyCode;
                 StopInput();
                 break;
@@ -230,6 +239,8 @@ public sealed class SettingsPanel : MonoBehaviour
         StopInput();
         hint.text = "Offset measured. Save to use it on your next start.";
     }
+
+    void OnDisable() => MenuSounds.PreviewGain = null;
 
     void Close()
     {

@@ -9,21 +9,11 @@ using UnityEngine.UI;
 public sealed partial class SongBrowser
 {
     RectTransform dialog;
-    MenuSurface manage;
     TextMeshProUGUI status;
     TMP_InputField songTitle, songArtist;
     SongCatalog.Track draft;
     Coroutine loading;
     bool busy;
-
-    void BuildImportControls()
-    {
-        var button = Control("Import Song", 86, -348, 206, 64, false, Pick);
-        Text(button.transform, "Import Song", 0, 0, 184, 24, GosuPalette.Gold);
-        manage = Control("Manage", 286, -348, 152, 64, false, () => Editor(library.tracks[current]));
-        Text(manage.transform, "Manage", 0, 0, 135, 23, Lilac);
-        status = Text(layout, "", -402, -179, 705, 19, GosuPalette.Gold, true);
-    }
 
     void Launch()
     {
@@ -36,19 +26,31 @@ public sealed partial class SongBrowser
     {
         if (loading != null) StopCoroutine(loading);
         var track = library.tracks[index];
-        manage.gameObject.SetActive(track.local != null);
         status.text = "";
+        playLabel.text = track.local != null && !track.clip ? "Loading..." : "Play";
         if (track.local != null || Array.Exists(library.tracks, t => t.local != null && t.clip))
             listen(-1);
         foreach (var other in library.tracks)
             if (other != track && other.local != null) LocalSongs.Release(other);
-        if (track.local == null) { listen(index); return; }
+        if (track.local == null) { listen(index); StartRequestedMap(index); return; }
         void Ready(string error)
         {
             if (current != index) return;
-            if (error != null) { status.text = error; return; }
+            if (error != null)
+            {
+                newMapIndex = -1;
+                ratingFailed = true;
+                DrawRatings();
+                Page(0);
+                playLabel.text = "Unavailable";
+                status.text = error;
+                return;
+            }
+            playLabel.text = "Play";
+            RefreshRatings();
             status.text = $"{track.local.bpm:0.#} BPM     /     Offset {track.local.offset*1000:0} ms";
             listen(index);
+            StartRequestedMap(index);
         }
         if (track.clip) Ready(null);
         else
@@ -58,9 +60,10 @@ public sealed partial class SongBrowser
         }
     }
 
-    void Pick()
+    void Pick(bool forMap)
     {
         if (dialog) return;
+        importingForMap = forMap;
         opened = Time.frameCount;
         try
         {
@@ -92,6 +95,7 @@ public sealed partial class SongBrowser
         if (dialog) Destroy(dialog.gameObject);
         dialog = Box(layout, "Song dialog", 0, 0, 3600, 2400);
         dialog.gameObject.AddComponent<Image>().color = new Color32(18,10,30,249);
+        dialog.gameObject.AddComponent<ScreenReveal>();
         Text(dialog, heading, 0, 260, 850, 62, Lilac, false, library.resultsHeading);
         UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
     }
@@ -118,6 +122,8 @@ public sealed partial class SongBrowser
         area.gameObject.AddComponent<RectMask2D>();
         var caption = Text(area, "", 0, 0, width - 38, 27, Color.white, true);
         caption.enableAutoSizing = false;
+        caption.fontSize = 25;
+        caption.rectTransform.sizeDelta = area.sizeDelta;
         caption.richText = false;
         caption.overflowMode = TextOverflowModes.Overflow;
         var field = rect.gameObject.AddComponent<TMP_InputField>();
@@ -158,6 +164,7 @@ public sealed partial class SongBrowser
                 {
                     var all = new List<SongCatalog.Track>(library.tracks) { track };
                     library.tracks = all.ToArray();
+                    if (importingForMap) importedMapTrack = track.id;
                     draft = null;
                 }
                 Reopen(Array.IndexOf(library.tracks, track));
@@ -207,6 +214,8 @@ public sealed partial class SongBrowser
     {
         if (busy) return;
         ClearDraft();
+        importingForMap = false;
+        dialog.gameObject.SetActive(false);
         Destroy(dialog.gameObject);
         dialog = null;
         opened = Time.frameCount;

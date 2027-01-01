@@ -101,6 +101,7 @@ public class JudgmentUI : MonoBehaviour
         // Cancel label movement so the particles stay centered on the target.
         burst.rectTransform.anchoredPosition = Vector2.down * (offset / scale);
         burst.rectTransform.localScale = Vector3.one / scale;
-        if (!GosuSettings.Current.reduced) burst.Draw(t, miss);
+        if (GosuSettings.Current.reduced) burst.enabled = false;
+        else burst.Draw(t, miss);
     }
 }

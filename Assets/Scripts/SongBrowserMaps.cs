@@ -11,19 +11,20 @@ public sealed partial class SongBrowser
     BeatmapEditor mapEditor;
     bool preparingMap;
     TextMeshProUGUI mapName;
-    MenuSurface editMap;
     readonly Dictionary<string, LocalSongs.Grid> grids = new();
 
     void BuildMapControls()
     {
         Text(layout, "BEATMAP", -700, -432, 120, 19, GosuPalette.Gold, true);
-        mapName = Text(Control("Switch map", -425, -432, 410, 52, false, CycleMap).transform,
-            "", 0, 0, 378, 22, Color.white);
+        modsLabel = Text(Control("Modifiers", -457, -432, 196, 56, false, Modifiers).transform,
+            "", 0, 0, 176, 23, Lilac);
+        RefreshMods();
+        Text(Control("Import Song", -247, -432, 196, 56, false, () => Pick(false)).transform,
+            "Import Song", 0, 0, 176, 23, GosuPalette.Gold);
+        Text(Control("Create Beatmap", -22, -432, 226, 56, false, ChooseAudio).transform,
+            "Create Beatmap", 0, 0, 205, 23, Color.white);
+        mapName = Text(layout, "", 78, -327, 216, 22, Muted, true);
         mapName.richText = false;
-        Text(Control("New map", -100, -432, 195, 52, false, () => OpenMap(null)).transform,
-            "New map", 0, 0, 172, 22, GosuPalette.Gold);
-        editMap = Control("Edit map", 112, -432, 185, 52, false, () => OpenMap(activeMap));
-        Text(editMap.transform, "Edit map", 0, 0, 157, 22, Lilac);
     }
 
     void LoadMaps()
@@ -39,8 +40,8 @@ public sealed partial class SongBrowser
         SongCatalog.SelectedMap = map;
         string label = map == null ? "Automatic" : map.title;
         int position = map == null ? 1 : maps.IndexOf(map) + 2;
-        mapName.text = maps.Count == 0 ? label : $"{position} / {maps.Count+1}     {label}     >";
-        editMap.gameObject.SetActive(map != null);
+        mapName.text = maps.Count == 0 ? label : $"{position}/{maps.Count+1}    {label}";
+        RefreshRatings();
         RefreshRecords();
     }
 

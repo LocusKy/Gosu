@@ -4,7 +4,7 @@ using UnityEngine.UI;
 [RequireComponent(typeof(RectTransform), typeof(CanvasRenderer))]
 public sealed class MenuSurface : MaskableGraphic
 {
-    bool primary;
+    bool primary, outlined;
 
     public void Init(bool isPrimary)
     {
@@ -13,8 +13,13 @@ public sealed class MenuSurface : MaskableGraphic
         SetHighlight(false);
     }
 
-    public void SetHighlight(bool active)
+    public void SetHighlight(bool active, bool focus = false)
     {
+        if (focus != outlined)
+        {
+            outlined = focus;
+            SetVerticesDirty();
+        }
         if (primary)
             color = active ? new Color32(235, 217, 255, 255) : GosuPalette.Lilac;
         else
@@ -24,15 +29,16 @@ public sealed class MenuSurface : MaskableGraphic
     protected override void OnPopulateMesh(VertexHelper mesh)
     {
         mesh.Clear();
+        if (outlined) Capsule(mesh, primary ? -3 : 0, GosuPalette.Gold, primary ? 6 : 3);
         if (primary) Capsule(mesh, -6, new Color32(122, 76, 182, 255));
         Capsule(mesh, 0, color);
     }
 
-    void Capsule(VertexHelper mesh, float y, Color32 tint)
+    void Capsule(VertexHelper mesh, float y, Color32 tint, float border = 0)
     {
         var rect = rectTransform.rect;
-        float radius = rect.height / 2;
-        float offset = rect.width / 2 - radius;
+        float radius = rect.height / 2 + border;
+        float offset = rect.width / 2 + border - radius;
         int center = mesh.currentVertCount;
         mesh.AddVert(new Vector3(0, y), tint, Vector2.zero);
         const int steps = 32;

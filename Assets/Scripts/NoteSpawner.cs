@@ -97,7 +97,7 @@ public class NoteSpawner : MonoBehaviour
             Ray ray = playCamera.ScreenPointToRay(press.screen);
             if (!plane.Raycast(ray, out float distance)) continue;
             Vector2 point = ray.GetPoint(distance);
-            double when = dspElapsed - System.Math.Max(0, now - press.time);
+            double when = dspElapsed - System.Math.Max(0, now - press.time) * songManager.Rate;
             foreach (var note in activeNotes)
                 if (note.TryPress(point, when, press.button)) break;
         }
@@ -126,7 +126,9 @@ public class NoteSpawner : MonoBehaviour
         while (next < chart.Count && songManager.songTime >= chart[next].time - songManager.Approach)
         {
             var item = chart[next++];
-            if (songManager.songTime - item.time > Note.LateWindow) continue;
+            // A frame hitch can cross both approach and expiry. Process queued
+            // timestamped presses first, then let LateUpdate resolve the miss.
+            if (item.fake && songManager.songTime - item.time > Note.LateWindow * songManager.Rate && presses.Count == 0) continue;
             var note = Instantiate(notePrefab, item.head, Quaternion.identity).GetComponent<Note>();
             note.isFakeNote = item.fake;
             // Keep close neighbours readable without changing the tap window.

@@ -34,10 +34,31 @@ public static class SongChart
         return Mathf.Max(.000001f, sorted[(int)((sorted.Length - 1) * percentile)]);
     }
 
-    public static List<Item> Build(SongManager song, float[] energy, float[] onset,
-        float chunk, Difficulty level)
+    // Generation also runs for previews. Give each preview its own orbit list
+    // and use the exact same timing and placement code as the live chart.
+    internal sealed class Source
     {
-        var clip = song.audioSource.clip;
+        public AudioClip clip;
+        public float bpm, beatOffset, Approach;
+        public List<Vector2> Orbits;
+        public float SecondsPerBeat => 60f / bpm;
+    }
+
+    public static List<Item> Build(SongManager song, float[] energy, float[] onset,
+        float chunk, Difficulty level) => Build(new Source {
+            clip = song.audioSource.clip, bpm = song.bpm, beatOffset = song.beatOffset,
+            Approach = song.Approach, Orbits = song.Orbits
+        }, energy, onset, chunk, level);
+
+    internal static List<Item> Preview(AudioClip clip, LocalSongs.Grid grid, Difficulty level) =>
+        Build(new Source {
+            clip = clip, bpm = grid.bpm, beatOffset = grid.offset,
+            Approach = SongManager.ApproachFor(grid.bpm), Orbits = new List<Vector2>()
+        }, grid.energy, grid.onsets, grid.chunk, level);
+
+    static List<Item> Build(Source song, float[] energy, float[] onset, float chunk, Difficulty level)
+    {
+        var clip = song.clip;
         float beat = song.SecondsPerBeat;
         float loud = Reference(energy, .85f);
         float accent = Reference(onset, .96f);

@@ -14,7 +14,10 @@ public class SongManager : MonoBehaviour
     public float bpm = 120f;
     public float beatOffset = 0.13f;
     public float approachTime = 0.8f;
-    public float Approach => approachTime * Mathf.Lerp(1.07f, .93f, Mathf.InverseLerp(90, 190, bpm));
+    public float Approach => ApproachFor(bpm, approachTime);
+    internal static float ApproachFor(float tempo, float seconds = .8f) =>
+        seconds * Mathf.Lerp(1.07f, .93f, Mathf.InverseLerp(90, 190, tempo));
+    internal float Stars { get; private set; }
     internal readonly System.Collections.Generic.List<Vector2> Orbits = new();
 
     public double songStartDSPTime;
@@ -30,7 +33,8 @@ public class SongManager : MonoBehaviour
     AudioSource feedback;
     AudioClip hit, miss, tail;
     Coroutine results;
-    string progressId;
+    string progressId, songId;
+    internal float Rate { get; private set; } = 1;
     Difficulty level;
     bool started;
     GameManager stats;
@@ -39,7 +43,7 @@ public class SongManager : MonoBehaviour
     {
         if (!started) return false;
         started = false;
-        return ProgressStore.Complete(progressId, level, stats, Custom?.songId);
+        return ProgressStore.Complete(progressId, level, stats, songId);
     }
 
     void KeepCombo()
@@ -67,12 +71,13 @@ public class SongManager : MonoBehaviour
         StartCoroutine(ResultsFlow.Failure(this));
     }
     // Snapshot calibration per run so editing it during a hold cannot move the target.
-    public double ChartTime => AudioSettings.dspTime - songStartDSPTime - latency;
+    public double ChartTime => (AudioSettings.dspTime - songStartDSPTime - latency) * Rate;
     double latency;
 
     internal void ApplyAudio()
     {
         audioSource.volume = baseVolume * GosuSettings.Current.music / 100f;
+        feedback.volume = GosuSettings.Current.EffectsGain;
         hit = GosuSettings.Current.HitClip();
     }
 
@@ -83,16 +88,21 @@ public class SongManager : MonoBehaviour
         stats = GameManager.Instance;
         level = SongCatalog.Level;
         var track = System.Array.Find(SongCatalog.Load().tracks, t => t.clip == audioSource.clip);
+        songId = track?.id;
+        Chart = PlayMods.TransformChart(Chart);
+        Rate = PlayMods.Rate;
+        audioSource.pitch = Rate;
+        Stars = ChartRating.Calculate(Chart, level, Rate, Custom != null);
         progressId = track == null ? null : SongCatalog.BoardId(track, Custom);
         latency = GosuSettings.Current.latency / 1000.0;
         baseVolume = audioSource.volume;
-        ApplyAudio();
         feedback = gameObject.AddComponent<AudioSource>();
+        ApplyAudio();
         feedback.playOnAwake = false;
         tail = Resources.Load<AudioClip>("GosuTail");
         miss = Resources.Load<AudioClip>("GosuMiss");
         // Schedule the music to begin 1 second from now.
-        songStartDSPTime = AudioSettings.dspTime + 1.0;
+        songStartDSPTime = AudioSettings.dspTime + System.Math.Max(1.0, Approach / Rate - latency + .05);
 
         audioSource.PlayScheduled(songStartDSPTime);
         gameObject.AddComponent<PauseMenu>();
