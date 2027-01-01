@@ -11,7 +11,7 @@ public sealed partial class SongBrowser : MonoBehaviour
     TMP_FontAsset font;
     RectTransform layout;
     MenuSurface[] rows;
-    readonly MenuSurface[] levels = new MenuSurface[3];
+    readonly MenuSurface[] levels = new MenuSurface[SongChart.LevelCount];
 
     TextMeshProUGUI title, artist, playLabel;
     SongCatalog library;
@@ -199,19 +199,6 @@ public sealed partial class SongBrowser : MonoBehaviour
         indicator.raycastTarget = false;
     }
 
-    void Position()
-    {
-        for(int i=0;i<order.Length;i++)
-        {
-            int id = order[i];
-            rows[id].rectTransform.anchoredPosition = new Vector2(current==id ? -17 : 15,-58-i*Pitch);
-        }
-        scroll.StopMovement();
-        float top = System.Array.IndexOf(order,current)*Pitch;
-        float offset = Mathf.Clamp(scroll.content.anchoredPosition.y,top+Pitch+5-560,top);
-        scroll.content.anchoredPosition = Vector2.up * Mathf.Clamp(offset,0,scroll.content.sizeDelta.y-560);
-    }
-
     void Sort(int index)
     {
         mode = index;
@@ -319,7 +306,7 @@ public sealed partial class SongBrowser : MonoBehaviour
         {
             int id = order[i] = i;
             var track = catalog.tracks[i];
-            var row = rows[i] = Control(track.title,0,0,782,96,false,()=>Select(id));
+            var row = rows[i] = Control(track.title,0,0,782,96,false,()=>ToggleSong(id));
             row.gameObject.AddComponent<MapContextClick>().open = () => MapOptions(id);
             row.transform.SetParent(scroll.content,false);
             row.rectTransform.anchorMin = row.rectTransform.anchorMax = new Vector2(.5f,1);
@@ -332,15 +319,7 @@ public sealed partial class SongBrowser : MonoBehaviour
             Text(row.transform,Length(i),306,0,95,25,Muted);
         }
         Panel(0,-274,1510,2,panel);
-        Text(layout,"Difficulty",-653,-348,204,34,Lilac,true,heading);
-        for (int i = 0; i < levels.Length; i++)
-        {
-            int choice = i;
-            var tab = levels[i] = Control(((Difficulty)i).ToString(), -476 + 169 * i, -348, 157, 78, false, () => SetLevel(choice));
-            Text(tab.transform, tab.name, 0, 14, 125, 24, Color.white);
-            levelStars[i] = Text(tab.transform, "", 0, -14, 127, 19, gold);
-            levelStars[i].name = tab.name + " rating";
-        }
+        BuildDifficulty(heading);
         BuildRatings();
         SetLevel((int)SongCatalog.Level);
         var launch = Control("Play", 568, -348, 348, 86, true, Launch);
@@ -358,11 +337,14 @@ public sealed partial class SongBrowser : MonoBehaviour
     void SetLevel(int index)
     {
         SongCatalog.Level = (Difficulty)index;
+        chosenLevel.text = SongCatalog.Level.ToString();
         LoadMaps();
         for (int i = 0; i < levels.Length; i++)
         {
             levels[i].Init(i == index);
-            levels[i].GetComponentInChildren<TextMeshProUGUI>().color = i == index ? (Color)Ink : Color.white;
+            levelNames[i].color = i == index ? Ink : Lilac;
+            songLabels[i].color = i == index ? Ink : Color.white;
+            artistLabels[i].color = i == index ? Ink : Muted;
         }
     }
 
@@ -370,9 +352,13 @@ public sealed partial class SongBrowser : MonoBehaviour
     {
         if (current == index) return;
         if (newMapIndex != index) newMapIndex = -1;
+        expanded = false;
+        reveal = 0;
         current = index;
         LoadMaps();
         var track = library.tracks[index];
+        foreach (var label in songLabels) label.text = track.title;
+        foreach (var label in artistLabels) label.text = track.artist;
         title.text = track.title;
         artist.text = track.artist;
         bool blend = !GosuSettings.Current.reduced && cover.texture && track.artwork != cover.texture;
@@ -426,6 +412,7 @@ public sealed partial class SongBrowser : MonoBehaviour
             if (!busy && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) Dismiss();
             return;
         }
+        AnimateDifficulty();
         UpdateArtwork(Time.unscaledDeltaTime);
         age = GosuSettings.Current.reduced ? 1 : age + Time.unscaledDeltaTime;
         if (!GosuSettings.Current.reduced && source) source.GetSpectrumData(spectrum,0,FFTWindow.Hanning);
@@ -440,13 +427,17 @@ public sealed partial class SongBrowser : MonoBehaviour
         active.anchoredPosition = new Vector2(-17+32*Mathf.Exp(-12*age),active.anchoredPosition.y);
         var key = Keyboard.current;
         if (key == null || opened == Time.frameCount) return;
-        if (key.escapeKey.wasPressedThisFrame) goBack();
+        if (key.escapeKey.wasPressedThisFrame)
+        {
+            if (expanded) Expand(false);
+            else goBack();
+        }
         else if (key.tabKey.wasPressedThisFrame) Page((page + (key.shiftKey.isPressed ? 2 : 1)) % pages.Length);
         else if (key.mKey.wasPressedThisFrame) CycleMap();
         else if (key.bKey.wasPressedThisFrame) MapOptions(current);
         else if (key.f1Key.wasPressedThisFrame) Modifiers();
-        else if (key.leftArrowKey.wasPressedThisFrame) SetLevel(((int)SongCatalog.Level + 2) % 3);
-        else if (key.rightArrowKey.wasPressedThisFrame) SetLevel(((int)SongCatalog.Level + 1) % 3);
+        else if (key.leftArrowKey.wasPressedThisFrame) SetLevel(((int)SongCatalog.Level + levels.Length - 1) % levels.Length);
+        else if (key.rightArrowKey.wasPressedThisFrame) SetLevel(((int)SongCatalog.Level + 1) % levels.Length);
         else if (key.upArrowKey.wasPressedThisFrame) Step(-1);
         else if (key.downArrowKey.wasPressedThisFrame) Step(1);
         else if (key.enterKey.wasPressedThisFrame || key.numpadEnterKey.wasPressedThisFrame) Launch();

@@ -2,10 +2,13 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum Difficulty { Easy, Normal, Hard }
+// Serialized in both progress and custom maps. Keep these values stable.
+public enum Difficulty { Easy = 0, Normal = 1, Hard = 2, Insane = 3, Expert = 4 }
 
 public static class SongChart
 {
+    internal const int LevelCount = (int)Difficulty.Expert + 1;
+
     public struct Item
     {
         public float time, duration;
@@ -78,6 +81,11 @@ public static class SongChart
         var chart = new List<Item>();
         float pace = Mathf.InverseLerp(90, 190, song.bpm);
         float free = 0;
+        bool expert = level == Difficulty.Expert;
+        bool insane = level == Difficulty.Insane;
+        float minPower = expert ? .10f : insane ? .18f : .32f;
+        float accentThreshold = Mathf.Lerp(.84f, .64f, pace) * (expert ? .25f : insane ? .48f : 1f);
+        float minGap = expert ? .15f : insane ? .175f : .20f;
         int lastSlider = 0, lastFake = 0;
         int first = Mathf.Max(0, Mathf.CeilToInt((song.Approach - song.beatOffset) / beat));
         for (int tick = 2 * first; ; tick++)
@@ -98,8 +106,10 @@ public static class SongChart
             if (power < .012f && strength < .12f) continue;
             bool offbeat = tick % 2 != 0;
             bool downbeat = tick % 4 == 0;
-            if (offbeat && (level != Difficulty.Hard || power < .32f ||
-                (strength < Mathf.Lerp(.84f, .64f, pace) && !(tick % 8 == 7 && power > .62f)))) continue;
+            bool fill = tick % 8 == 7 && power > .62f ||
+                (insane && tick % 4 == 3 && power > .44f) || (expert && power > .32f);
+            if (offbeat && ((int)level < (int)Difficulty.Hard || power < minPower ||
+                (strength < accentThreshold && !fill))) continue;
             if (!downbeat && !offbeat && level == Difficulty.Easy &&
                 (tick % 8 != 6 || power < .69f || strength < 1)) continue;
             if (!downbeat && level == Difficulty.Normal && power < Mathf.Lerp(.3f, .2f, pace) && strength < .65f) continue;
@@ -136,7 +146,7 @@ public static class SongChart
                 if (corner) { item.fake = true; lastFake = chart.Count; }
             }
             chart.Add(item);
-            free = time + (item.duration > 0 ? beat * 2 : Mathf.Min(.20f, beat * .5f));
+            free = time + (item.duration > 0 ? beat * 2 : Mathf.Min(minGap, beat * .5f));
         }
         var baseline = new List<Item>(chart);
         SongSections.Apply(chart, song, level, energy, onset, chunk, loud, accent);

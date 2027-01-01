@@ -15,7 +15,9 @@ internal static class ChartPlacement
         for (int j = i - 1; j >= 0; j--)
         {
             var n = notes[j];
-            if (n.time + n.ReservedTime + Note.LateWindow < spawn) break;
+            // Reserve the full late window even at Double Time so previews
+            // and gameplay can share one route at every playback speed.
+            if (n.time + n.ReservedTime + Note.LateWindow * 1.5 < spawn) break;
             bool adjacent = notes[i].stream && notes[i].part > 0 && j == i-1;
             float gap = adjacent ? 1.12f * 1.12f : 1.55f * 1.55f;
             // Both segments are at most 1.8 units long, so crossing also fails clearance.
@@ -70,7 +72,10 @@ internal static class ChartPlacement
                 Mathf.Atan2(incoming.y, incoming.x) * Mathf.Rad2Deg + turns[i];
             float rest = n.time - prev.time - prev.ReservedTime;
             float limit = Mathf.Min(2.42f + .16f * (int)level, 1.6f + rest * 1.52f);
-            float radius = Range(1.6f, shapes[i] == Shape.Cluster ? Mathf.Min(limit, 1.86f) : limit);
+            if (level == Difficulty.Insane || level == Difficulty.Expert)
+                limit += (level == Difficulty.Expert ? 1.65f : .90f) * Mathf.Clamp01(rest / .4f);
+            float minimum = level == Difficulty.Expert ? 2.45f : level == Difficulty.Insane ? 2.05f : 1.6f;
+            float radius = Range(shapes[i] == Shape.Cluster ? 1.6f : Mathf.Min(minimum, limit), shapes[i] == Shape.Cluster ? Mathf.Min(limit, 1.86f) : limit);
             Vector2 Step(float degrees, float length)
             {
                 float rad = degrees * Mathf.Deg2Rad;
@@ -93,7 +98,7 @@ internal static class ChartPlacement
                 {
                     // Fit the whole figure before committing the entry. Streams
                     // trace a shallow arc. A 144 degree turn traces a pentagram.
-                    float stride = n.stream ? 1.45f - .14f * (int)level : 2.64f + .18f * (int)level;
+                    float stride = n.stream ? Mathf.Max(Note.SizeFor(level) + .06f, 1.45f - .14f * (int)level) : 2.64f + .18f * (int)level;
                     n.tail = n.head;
                     notes[i] = n;
                     for (int attempt = 0; attempt < 36; attempt++)

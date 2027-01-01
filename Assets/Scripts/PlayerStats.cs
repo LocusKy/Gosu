@@ -101,9 +101,9 @@ public sealed class PlayerStats : MonoBehaviour
             Label(values[i], x, 185, 334, 56, i == 3 ? (Color)Gold : Color.white, heading: true);
         }
         Bar(0, 120, 1420, Rail);
-        Label("Best ranks", -515, 57, 390, 40, Lilac, true, true);
-        for (int i = 0; i < 3; i++)
-            Label(((Difficulty)i).ToString(), -244 + i * 123, 54, 118, 22, Muted);
+        Label("Best ranks", -568, 57, 284, 37, Lilac, true, true);
+        for (int i = 0; i < SongChart.LevelCount; i++)
+            Label(((Difficulty)i).ToString(), -371 + i * 85, 54, 82, 20, Muted);
 
         // A growing import library should never shrink the rank labels.
         const float spacing = 65, height = 390;
@@ -126,8 +126,8 @@ public sealed class PlayerStats : MonoBehaviour
         {
             var track = catalog.tracks[i];
             float y = list.sizeDelta.y / 2 - spacing * (i + .5f);
-            Label(track.title, -166, y, 388, 27, Color.white, true, parent: list);
-            for (int j = 0; j < 3; j++)
+            Label(track.title, -215, y, 285, 25, Color.white, true, parent: list);
+            for (int j = 0; j < SongChart.LevelCount; j++)
             {
                 string rank = "-";
                 const string grades = "SABCD-";
@@ -138,7 +138,7 @@ public sealed class PlayerStats : MonoBehaviour
                     if (!string.IsNullOrEmpty(board.bestRank) && grades.IndexOf(board.bestRank) < grades.IndexOf(rank))
                         rank = board.bestRank;
                 }
-                Label(rank, 106 + j * 123, y, 96, 34,
+                Label(rank, -21 + j * 85, y, 80, 31,
                     rank == "S" ? Gold : rank == "-" ? Muted : Lilac, heading: true, parent: list);
             }
         }

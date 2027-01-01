@@ -5,8 +5,8 @@ using UnityEngine;
 
 public sealed partial class SongBrowser
 {
-    readonly TextMeshProUGUI[] levelStars = new TextMeshProUGUI[3];
-    readonly List<SongChart.Item>[] previews = new List<SongChart.Item>[3];
+    readonly TextMeshProUGUI[] levelStars = new TextMeshProUGUI[SongChart.LevelCount];
+    readonly List<SongChart.Item>[] previews = new List<SongChart.Item>[SongChart.LevelCount];
     StarMeter meter;
     TextMeshProUGUI ratingLabel;
     Coroutine ratingWork;
@@ -67,7 +67,7 @@ public sealed partial class SongBrowser
             grids[track.id] = grid;
         }
 
-        // Spread the three difficulties across frames and generate the selected one first.
+        // Spread the difficulties across frames and generate the selected one first.
         int first = (int)SongCatalog.Level;
         for (int i = 0; i < previews.Length; i++)
         {
@@ -91,6 +91,7 @@ public sealed partial class SongBrowser
             levelStars[i].color = selected ? Ink : GosuPalette.Gold;
             levelStars[i].text = notes == null ? (ratingFailed ? "-" : "...") : $"{value:0.00} stars";
             if (!selected) continue;
+            ShowCounts(notes);
             meter.Show(value);
             ratingLabel.text = notes == null ? (ratingFailed ? "Unavailable" : "Rating...") : $"{value:0.00} / 15";
         }

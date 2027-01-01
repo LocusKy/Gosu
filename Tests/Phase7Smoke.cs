@@ -72,7 +72,18 @@ public static class Phase7Smoke
     }
     static bool Click(string name)
     {
-        foreach(var b in Object.FindObjectsByType<Button>())
+        // The nested difficulty rows repeat their parent song title.
+        var buttons=Object.FindObjectsByType<Button>();
+        foreach(var b in buttons)
+        {
+            if (b.IsInteractable() && b.isActiveAndEnabled && b.name==name)
+            {
+                Debug.Log("P7 click "+name);
+                b.onClick.Invoke();
+                return true;
+            }
+        }
+        foreach(var b in buttons)
         {
             if (!b.IsInteractable() || !b.isActiveAndEnabled) continue;
             var t=b.GetComponentInChildren<TMP_Text>();
@@ -135,14 +146,28 @@ public static class Phase7Smoke
         Check(RateTest(.2f,1,1)>RateTest(.5f,1,1),"density rating");
         Check(RateTest(.3f,1,1.5f)>RateTest(.3f,1,1),"speed rating");
         Check(RateTest(.04f,6,1)==15 && ChartRating.Calculate(null,Difficulty.Easy,1,false)==0,"star limits");
-        string Rating(string name) => GameObject.Find(name+" rating").GetComponent<TMP_Text>().text;
+        var labels=Object.FindAnyObjectByType<SongBrowser>().GetComponentsInChildren<TMP_Text>(true);
+        string Rating(string name) => Array.Find(labels,t=>t && t.name==name+" rating").text;
         foreach(var entry in SongCatalog.Load().tracks)
         {
             if(entry.local!=null) continue;
             Check(Click(entry.title),"select for rating");
-            while(Rating("Easy")=="..." || Rating("Normal")=="..." || Rating("Hard")=="...") yield return null;
-            Check(Rating("Easy")!="-" && Rating("Hard")!="-","built-in chart ratings");
-            Debug.Log($"Stars {entry.title} {Rating("Easy")} / {Rating("Normal")} / {Rating("Hard")}");
+            while(Rating("Easy")=="..." || Rating("Normal")=="..." || Rating("Hard")=="..." || Rating("Insane")=="..." || Rating("Expert")=="...") yield return null;
+            yield return new WaitForSecondsRealtime(.32f);
+            var view=GameObject.Find("Track viewport").GetComponent<RectTransform>();
+            var corners=new Vector3[4];
+            float previous=0;
+            foreach(Difficulty tier in Enum.GetValues(typeof(Difficulty)))
+            {
+                string name=tier.ToString();
+                float stars=float.Parse(Rating(name).Split(' ')[0]);
+                Check(stars>previous && stars<=15,entry.title+" star order "+name);
+                previous=stars;
+                GameObject.Find(name).GetComponent<RectTransform>().GetWorldCorners(corners);
+                foreach(var corner in corners)
+                    Check(view.rect.Contains(view.InverseTransformPoint(corner)),entry.title+" clipped "+name);
+            }
+            Debug.Log($"Stars {entry.title} {Rating("Easy")} / {Rating("Normal")} / {Rating("Hard")} / {Rating("Insane")} / {Rating("Expert")}");
         }
         Check(Click(SongCatalog.Load().tracks[1].title),"return to test song");
         while(Rating("Normal")=="...") yield return null;
@@ -156,7 +181,18 @@ public static class Phase7Smoke
         Check(slower<NormalStars() && NormalStars()<faster,"rating tracks speed");
         Debug.Log($"Stars speed {slower} / {NormalStars()} / {faster}");
         yield return null;
-        Check(Click("Hard") && Click("Easy") && Click("Normal"),"switch difficulty");
+        Check(Click("Hard"),"choose Hard");
+        foreach(var tier in new[]{Difficulty.Easy,Difficulty.Insane,Difficulty.Expert,Difficulty.Normal})
+        {
+            Check(!GameObject.Find("Choose difficulty"),"footer selector removed");
+            yield return new WaitForSecondsRealtime(.29f);
+            Check(Click(tier.ToString()) && SongCatalog.Level==tier,"choose "+tier);
+            yield return new WaitForSecondsRealtime(.29f);
+            Check(GameObject.Find("Difficulties") && int.Parse(GameObject.Find("CIRCLES count").GetComponent<TMP_Text>().text)>0,"browse difficulties with counts");
+        }
+        Check(Click(SongCatalog.Load().tracks[1].title),"toggle current song");
+        yield return new WaitForSecondsRealtime(.32f);
+        Check(!GameObject.Find("Difficulties"),"manual collapse");
         Check(Rating("Normal")==originalRating,"repeatable rating");
         Check(Click("Leaderboard") && Click("Personal plays") && Click("Preview"),"browser tabs");
         Check(Click("Sort") && Click("Title"),"sort by title");
@@ -350,6 +386,39 @@ public static class Phase7Smoke
         while(!Click("Song Selection")) yield return null;
         while(!Object.FindAnyObjectByType<SongBrowser>()) yield return null;
         Check(!AudioListener.pause && Time.timeScale==1,"library restored");
+        Mark("difficulty health");
+        foreach(var (tier, damage, heal, orbit) in new[] {
+            (Difficulty.Easy,10f,3f,8), (Difficulty.Normal,10f,3f,8),
+            (Difficulty.Hard,12f,2.5f,7), (Difficulty.Insane,15f,2f,5),
+            (Difficulty.Expert,18f,1.5f,4) })
+        {
+            Check(Click(track.title) && Click(tier.ToString()),"select "+tier);
+            yield return null;
+            Check(Click("Play"),"launch "+tier);
+            while(SceneManager.GetActiveScene().name!="gosu") yield return null;
+            yield return null;
+            game=Object.FindAnyObjectByType<SongManager>();
+            Check(game && game.Chart.Count>3 && SongCatalog.Level==tier && game.Custom==null,"generated "+tier);
+            var health=GameManager.Instance;
+            Check(health.currentHP==100 && health.OrbitReward==orbit,"initial HP "+tier);
+            health.RegisterMiss();
+            Check(health.currentHP==100-damage,"miss damage "+tier);
+            health.RegisterMiss(true);
+            float remaining=100-2.5f*damage;
+            Check(health.currentHP==remaining,"fake damage "+tier);
+            foreach(int points in new[]{300,200,100,50})
+            {
+                health.RegisterHit(points);
+                if(points>=100) remaining+=heal*points/300f;
+                Check(Mathf.Abs(health.currentHP-remaining)<.001f,"healing "+tier+" "+points);
+            }
+            Check(health.score==650 && health.combo==4 && health.misses==2,"scoring "+tier);
+            Debug.Log($"P7 {tier} HP {health.currentHP} after judgments");
+            game.GetComponent<PauseMenu>().Open();
+            Check(Click("Song Selection"),"leave "+tier);
+            while(!Object.FindAnyObjectByType<SongBrowser>()) yield return null;
+        }
+        Check(Click(track.title) && Click("Normal"),"restore Normal");
         Mark("modifiers");
         Check(Click("Modifiers") && Click("Slow Time") && PlayMods.Rate==.75f,"slow time");
         Check(Click("Double Time") && !PlayMods.Has(PlayMod.SlowTime),"speed exclusivity");

@@ -107,5 +107,38 @@ internal static class SongSections
             preferStream = !stream;
             cooldown = start + Mathf.Max(beat * (level == Difficulty.Easy ? 20 : 12), 5f);
         }
+
+        // Subdivide accented pairs in active passages. Preserve both endpoints
+        // and leave sliders, fakes, authored figures and quiet breaks intact.
+        bool expert = level == Difficulty.Expert;
+        if ((!expert && level != Difficulty.Insane) || beat * .25f < .105f) return;
+        float nextBurst = 4 * beat;
+        for (int i = 1; i + 2 < chart.Count; i++)
+        {
+            float start = chart[i].time;
+            if (start < nextBurst || chart[i-1].fake || chart[i-1].duration > 0) continue;
+            int tick = Mathf.RoundToInt((start - song.beatOffset) * 2 / beat);
+            if (tick < 0 || tick + 2 >= pulses.Count) continue;
+            var pulse = pulses[tick];
+            if (pulse.power < (expert ? .38f : .52f) || pulses[tick+1].power < .32f ||
+                Mathf.Max(pulse.attack, pulses[tick+1].attack) < (expert ? .48f : .68f)) continue;
+            int spans = 0;
+            for (int j = 0; j <= (expert ? 2 : 1) && i+j+1 < chart.Count; j++)
+            {
+                var tap = chart[i+j];
+                if (tap.group != 0 || tap.fake || tap.duration > 0 ||
+                    Mathf.Abs(tap.time - start - j * beat * .5f) > .001f) break;
+                spans = j;
+            }
+            if (spans == 0 || chart[i+spans+1].fake) continue;
+            int count = 2 * spans + 1;
+            chart.RemoveRange(i, spans + 1);
+            for (int j = 0; j < count; j++)
+                chart.Insert(i+j, new SongChart.Item {
+                    time = start + j * beat * .25f, stream = true, part = j, group = count
+                });
+            i += count - 1;
+            nextBurst = start + (expert ? 4 : 7) * beat;
+        }
     }
 }

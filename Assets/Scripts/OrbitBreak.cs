@@ -76,7 +76,7 @@ internal sealed class OrbitBreak : MonoBehaviour
             charge.fillAmount = 0;
             label.color = Color.white;
             var keys = GosuSettings.Current;
-            label.text = $"ORBIT\n<size=22>Hold {keys.first}, {keys.second} or mouse\nCircle for +8 HP</size>";
+            label.text = $"ORBIT\n<size=22>Hold {keys.first}, {keys.second} or mouse\nCircle for +{GameManager.Instance.OrbitReward} HP</size>";
         }
         root.gameObject.SetActive(true);
         timer.fillAmount = (span.y-now)/(span.y-span.x);
@@ -110,10 +110,10 @@ internal sealed class OrbitBreak : MonoBehaviour
         if (Mathf.Abs(sweep) < goal) return;
         complete = true;
         var game = GameManager.Instance;
-        float gain = Mathf.Min(8, game.maxHP-game.currentHP);
+        float gain = Mathf.Min(game.OrbitReward, game.maxHP-game.currentHP);
         game.ChangeHP(gain);
         song.TailFeedback();
         label.color = GosuPalette.Gold;
-        label.text = gain > 0 ? $"+{gain:0} HP" : "Orbit complete";
+        label.text = gain > 0 ? $"+{gain:0.##} HP" : "Orbit complete";
     }
 }

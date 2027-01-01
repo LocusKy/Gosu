@@ -27,7 +27,10 @@ internal static class ChartRating
                 float jump = Vector2.Distance(cursor, note.head) / size;
                 // Tap speed and aim speed are independent for sliders. Repeated
                 // fast notes retain more of the preceding movement's strain.
-                strain = 1.05f / interval + .31f * jump / travel;
+                float tapsPerSecond = 1f / interval;
+                strain = 1.05f * tapsPerSecond + .31f * jump / travel;
+                // Fast subdivisions add finger strain even on short stream steps.
+                strain += 1.2f * Mathf.Max(0, tapsPerSecond - 5f);
                 strain += Mathf.Min(2, decoys) * .28f / Mathf.Max(.4f, interval);
                 pressure *= Mathf.Clamp01(1 - interval / 1.25f);
             }

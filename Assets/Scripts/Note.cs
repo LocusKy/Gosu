@@ -7,8 +7,11 @@ public class Note : MonoBehaviour
     public static float Size => SizeFor(SongCatalog.Level);
     internal static float SizeFor(Difficulty level) => level switch
     {
-        Difficulty.Easy => 1.30f,
-        Difficulty.Normal => 1.14f,
+        Difficulty.Easy => 1.42f,
+        Difficulty.Normal => 1.32f,
+        Difficulty.Hard => 1.24f,
+        Difficulty.Insane => 1.18f,
+        Difficulty.Expert => 1.14f,
         _ => 1f
     };
     public static float HitRadius => .5f * Size;

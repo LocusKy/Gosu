@@ -24,21 +24,28 @@ public int goodHits = 0;
 public int okHits = 0;
 public int misses = 0;
 
+    // HP per ordinary miss, 300 judgment and completed orbit, fixed for the run.
+    (float miss, float perfect, int orbit) health;
+    internal int OrbitReward => health.orbit;
+
     void Awake()
     {
         Instance = this;
+        health = SongCatalog.Level switch
+        {
+            Difficulty.Hard => (12f, 2.5f, 7),
+            Difficulty.Insane => (15f, 2f, 5),
+            Difficulty.Expert => (18f, 1.5f, 4),
+            _ => (10f, 3f, 8)
+        };
     }
 
     public void RegisterHit(int points)
     {
         score += points;
         combo++;
-        if (points == 300)
-    ChangeHP(3f);
-else if (points == 200)
-    ChangeHP(2f);
-else if (points == 100)
-    ChangeHP(1f);
+        if (points == 300 || points == 200 || points == 100)
+            ChangeHP(health.perfect * points / 300f);
 
         if (combo > maxCombo)
         {
@@ -63,7 +70,7 @@ else if (points == 50)
     misses++;
     combo = 0;
 
-    ChangeHP(hitFake ? -15f : -10f);
+    ChangeHP(-health.miss * (hitFake ? 1.5f : 1f));
 
     UpdateComboUI();
     UpdateAccuracyUI();
