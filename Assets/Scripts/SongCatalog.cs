@@ -22,6 +22,9 @@ public sealed class SongCatalog : ScriptableObject
     public Track[] importDefaults;
     public TMPro.TMP_FontAsset resultsHeading;
     static AudioClip pending;
+    internal static Beatmap SelectedMap { get; set; }
+    internal static string BoardId(Track track, Beatmap map) =>
+        map == null ? track.id : "custom-" + map.id;
     public static Difficulty Level { get; set; } = Difficulty.Normal;
 
     static SongCatalog runtime;
@@ -39,6 +42,7 @@ public sealed class SongCatalog : ScriptableObject
     static void ClearPending()
     {
         runtime = null;
+        SelectedMap = null;
         pending = null;
         Level = Difficulty.Normal;
     }

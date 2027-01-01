@@ -16,7 +16,7 @@ internal static class ProgressStore
     [Serializable]
     internal sealed class Board
     {
-        public string id, bestRank;
+        public string id, bestRank, songId;
         public Difficulty level;
         public int clears;
         public List<Entry> top = new List<Entry>();
@@ -99,7 +99,7 @@ internal static class ProgressStore
         Save();
     }
 
-    internal static bool Complete(string id, Difficulty level, GameManager stats)
+    internal static bool Complete(string id, Difficulty level, GameManager stats, string songId = null)
     {
         if (string.IsNullOrEmpty(id) || !stats || stats.currentHP <= 0 ||
             stats.perfectHits + stats.greatHits + stats.goodHits + stats.okHits + stats.misses == 0)
@@ -111,6 +111,7 @@ internal static class ProgressStore
             board = new Board { id = id, level = level, bestRank = "D" };
             Data.boards.Add(board);
         }
+        board.songId = songId ?? id;
         var result = new Entry
         {
             score = stats.score, combo = stats.maxCombo, accuracy = stats.CalculateAccuracy(),

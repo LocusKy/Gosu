@@ -69,7 +69,8 @@ public class NoteSpawner : MonoBehaviour
 
     void Update()
     {
-        if (songManager.Finished || songManager.Paused || songManager.Chart == null || AudioSettings.dspTime < songManager.songStartDSPTime)
+        if (songManager.Finished || songManager.Paused || songManager.Chart == null ||
+            (songManager.Custom == null && AudioSettings.dspTime < songManager.songStartDSPTime))
         {
             presses.Clear();
             return;

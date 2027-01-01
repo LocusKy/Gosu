@@ -199,6 +199,17 @@ Debug.Log("Selected BPM: " + selectedBPM.ToString("F2"));
             return;
         }
 
+        var map = SongCatalog.SelectedMap;
+        if (selected && audioClip == selected && map != null && map.level == SongCatalog.Level &&
+            System.Array.Exists(SongCatalog.Load().tracks, t => t.clip == selected && t.id == map.songId))
+        {
+            songManager.Custom = map;
+            songManager.bpm = map.bpm;
+            songManager.beatOffset = map.offset;
+            songManager.Chart = new List<SongChart.Item>(map.notes);
+            return;
+        }
+
         var imported = System.Array.Find(SongCatalog.Load().tracks, t => t.clip == audioClip && t.grid != null);
         if (imported != null)
         {

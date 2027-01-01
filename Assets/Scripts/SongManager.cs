@@ -7,6 +7,7 @@ public class SongManager : MonoBehaviour
 {
     public AudioSource audioSource;
     public System.Collections.Generic.List<SongChart.Item> Chart { get; internal set; }
+    internal Beatmap Custom { get; set; }
     public bool Paused { get; internal set; }
     public bool Finished { get; internal set; }
 
@@ -38,7 +39,7 @@ public class SongManager : MonoBehaviour
     {
         if (!started) return false;
         started = false;
-        return ProgressStore.Complete(progressId, level, stats);
+        return ProgressStore.Complete(progressId, level, stats, Custom?.songId);
     }
 
     void KeepCombo()
@@ -82,7 +83,7 @@ public class SongManager : MonoBehaviour
         stats = GameManager.Instance;
         level = SongCatalog.Level;
         var track = System.Array.Find(SongCatalog.Load().tracks, t => t.clip == audioSource.clip);
-        progressId = track?.id;
+        progressId = track == null ? null : SongCatalog.BoardId(track, Custom);
         latency = GosuSettings.Current.latency / 1000.0;
         baseVolume = audioSource.volume;
         ApplyAudio();
@@ -108,6 +109,7 @@ public class SongManager : MonoBehaviour
         }
         double elapsedTime = ChartTime;
 
-        songTime = Mathf.Max(0f, (float)elapsedTime);
+        // Custom charts may start on sample zero. Run their approach rings during the DSP lead-in.
+        songTime = Custom != null ? (float)elapsedTime : Mathf.Max(0f, (float)elapsedTime);
     }
 }

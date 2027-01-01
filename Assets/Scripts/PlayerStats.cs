@@ -73,7 +73,7 @@ public sealed class PlayerStats : MonoBehaviour
         foreach (var board in data.boards)
         {
             if (board.clears == 0) continue;
-            songs.Add(board.id);
+            songs.Add(string.IsNullOrEmpty(board.songId) ? board.id : board.songId);
             if (board.bestRank == "S") sRanks++;
         }
         Label("Player statistics", -268, 366, 890, 72, Lilac, true, true);

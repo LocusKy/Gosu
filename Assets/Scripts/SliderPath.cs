@@ -16,13 +16,13 @@ internal sealed class SliderPath
     ButtonControl held;
     float outsideSince = -1;
 
-    public SliderPath(Transform head, Vector2 end, float duration, bool returns = false)
+    public SliderPath(Transform head, Vector2 end, float duration, bool returns = false, bool exactDuration = false)
     {
         this.head = head;
         Start = head.position;
         End = end;
         this.returns = returns;
-        Duration = duration * (returns ? ReturnBeats : .85f);
+        Duration = exactDuration ? duration : duration * (returns ? ReturnBeats : .85f);
         camera = Camera.main;
         target = new GameObject("Slider tail").transform;
         target.SetParent(head, false);

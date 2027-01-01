@@ -23,7 +23,7 @@ public class Note : MonoBehaviour
     internal bool ReadyToContinue() => slider.ReadyToContinue();
 
     internal void AddSlider(Vector2 end, float duration, bool returns) =>
-        slider = new SliderPath(transform, end, duration, returns);
+        slider = new SliderPath(transform, end, duration, returns, songManager.Custom != null);
 
     internal float DistanceSquared(Vector2 point) => slider == null
         ? (point - (Vector2)transform.position).sqrMagnitude

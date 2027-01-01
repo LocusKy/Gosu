@@ -20,7 +20,7 @@ public sealed partial class SongBrowser : MonoBehaviour
     int current = -1, opened;
     float age;
 
-    static RectTransform Box(Transform parent, string name, float x, float y, float w, float h)
+    internal static RectTransform Box(Transform parent, string name, float x, float y, float w, float h)
     {
         var rect = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer)).GetComponent<RectTransform>();
         rect.gameObject.layer = parent.gameObject.layer;
@@ -30,7 +30,7 @@ public sealed partial class SongBrowser : MonoBehaviour
         return rect;
     }
 
-    TextMeshProUGUI Text(Transform parent, string value, float x, float y, float width, float size,
+    internal TextMeshProUGUI Text(Transform parent, string value, float x, float y, float width, float size,
         Color color, bool left = false, TMP_FontAsset face = null)
     {
         var t = Box(parent, "Label", x, y, width, size * 1.45f).gameObject.AddComponent<TextMeshProUGUI>();
@@ -47,9 +47,9 @@ public sealed partial class SongBrowser : MonoBehaviour
         return t;
     }
 
-    MenuSurface Control(string name, float x, float y, float width, float height, bool primary, System.Action action)
+    internal MenuSurface Control(string name, float x, float y, float width, float height, bool primary, System.Action action, Transform parent = null)
     {
-        var obj = Box(layout, name, x, y, width, height).gameObject;
+        var obj = Box(parent ? parent : layout, name, x, y, width, height).gameObject;
         var surface = obj.AddComponent<MenuSurface>();
         surface.Init(primary);
         var b = obj.AddComponent<Button>();
@@ -124,7 +124,7 @@ public sealed partial class SongBrowser : MonoBehaviour
     {
         if (current < 0) return;
         var track = library.tracks[current];
-        var board = ProgressStore.Find(track.id, SongCatalog.Level);
+        var board = ProgressStore.Find(SongCatalog.BoardId(track, activeMap), SongCatalog.Level);
         if (page == 0)
         {
             personalBest.text = board == null || board.top.Count == 0
@@ -135,7 +135,7 @@ public sealed partial class SongBrowser : MonoBehaviour
         bool leaderboard = page == 1;
         var entries = leaderboard ? board?.top : board?.recent;
         int count = entries?.Count ?? 0;
-        recordsTrack.text = track.title;
+        recordsTrack.text = activeMap == null ? track.title : track.title + "   /   " + activeMap.title;
         recordsHeading.text = SongCatalog.Level + (leaderboard ? "   /   Local top 10" : "   /   Latest 10 clears");
         if (count > 0) recordsHeading.text += $"   /   Best rank {board.bestRank}   /   Clears {board.clears}";
         emptyRecords.gameObject.SetActive(count == 0);
@@ -320,7 +320,7 @@ public sealed partial class SongBrowser : MonoBehaviour
         SetLevel((int)SongCatalog.Level);
         var launch = Control("Play", 568, -348, 348, 86, true, Launch);
         Text(launch.transform, "Play", 0, 0, 210, 37, Ink);
-        Text(layout, "Up / Down   Song      Left / Right   Difficulty", -403, -429, 700, 19, Muted, true);
+        BuildMapControls();
         Text(layout, "Enter   Play      Esc   Back", 570, -429, 380, 19, Muted);
         Select(Mathf.Clamp(initialTrack, 0, rows.Length - 1));
     }
@@ -330,7 +330,7 @@ public sealed partial class SongBrowser : MonoBehaviour
     void SetLevel(int index)
     {
         SongCatalog.Level = (Difficulty)index;
-        RefreshRecords();
+        LoadMaps();
         for (int i = 0; i < levels.Length; i++)
         {
             levels[i].Init(i == index);
@@ -342,11 +342,11 @@ public sealed partial class SongBrowser : MonoBehaviour
     {
         if (current == index) return;
         current = index;
+        LoadMaps();
         var track = library.tracks[index];
         title.text = track.title;
         artist.text = track.artist;
         cover.Show(track);
-        RefreshRecords();
         length.text = "Length   " + Length(index);
         previewNumber.text = $"TRACK   {index+1:00} / {rows.Length:00}";
         Position();
@@ -363,7 +363,7 @@ public sealed partial class SongBrowser : MonoBehaviour
 
     void Update()
     {
-        if (!layout || statsOpen) return;
+        if (!layout || statsOpen || mapEditor || preparingMap) return;
         var size = ((RectTransform)transform).rect.size;
         layout.localScale = Vector3.one * Mathf.Min(size.x / 1620, size.y / 960);
         if (dialog)

@@ -143,34 +143,9 @@ internal static class LocalSongs
                 clip.channels < 1 || clip.channels > 2 || clip.frequency < 8000 || clip.frequency > 96000)
                 throw new InvalidDataException("Use 5 seconds to 15 minutes of mono or stereo audio (8-96 kHz).");
             clip.name = track.id;
-            int frames = clip.frequency / 100;
-            var grid = new Grid { chunk = (float)frames / clip.frequency };
-            int chunks = clip.samples / frames;
-            grid.energy = new float[chunks];
-            grid.onsets = new float[chunks];
-            int stride = frames * clip.channels;
-            var buffer = new float[stride * 100];
-            int attacks = 0;
-            for (int i = 0; i < chunks; i++)
-            {
-                if (i % 100 == 0)
-                {
-                    if (i % 1500 == 0) yield return null;
-                    if (!clip.GetData(buffer, i * frames))
-                        throw new InvalidDataException("Could not read audio samples.");
-                }
-                int start = i % 100 * stride;
-                float sum = 0;
-                for (int j = start; j < start + stride; j++) sum += buffer[j] * buffer[j];
-                if (float.IsNaN(sum) || float.IsInfinity(sum)) throw new InvalidDataException("Invalid audio samples.");
-                grid.energy[i] = sum / stride;
-                if (i == 0) continue;
-                grid.onsets[i] = Mathf.Max(0, grid.energy[i] - grid.energy[i-1]);
-                if (grid.onsets[i] > .00001f) attacks++;
-            }
-            if (attacks < 4) throw new InvalidDataException("No usable rhythm detected. Try a different recording.");
-            grid.bpm = AudioAnalyzer.DetectBPM(grid.onsets, grid.chunk, 100, 200);
-            grid.offset = AudioAnalyzer.DetectBeatOffset(grid.onsets, grid.chunk, grid.bpm);
+            var grid = new Grid();
+            using var analysis = Analyze(track, clip, grid);
+            while (analysis.MoveNext()) yield return analysis.Current;
             info.seconds = clip.length;
             info.bpm = grid.bpm;
             info.offset = grid.offset;
@@ -178,6 +153,39 @@ internal static class LocalSongs
             track.clip = clip;
         }
         finally { if (track.clip != clip) UnityEngine.Object.Destroy(clip); }
+    }
+
+    internal static IEnumerator<object> Analyze(SongCatalog.Track track, AudioClip clip, Grid grid)
+    {
+        int frames = clip.frequency / 100;
+        grid.chunk = (float)frames / clip.frequency;
+        int chunks = clip.samples / frames;
+        grid.energy = new float[chunks];
+        grid.onsets = new float[chunks];
+        int stride = frames * clip.channels;
+        var buffer = new float[stride * 100];
+        int attacks = 0;
+        for (int i = 0; i < chunks; i++)
+        {
+            if (i % 100 == 0)
+            {
+                if (i % 1500 == 0) yield return null;
+                if (!clip.GetData(buffer, i * frames))
+                    throw new InvalidDataException("Could not read audio samples.");
+            }
+            int start = i % 100 * stride;
+            float sum = 0;
+            for (int j = start; j < start + stride; j++) sum += buffer[j] * buffer[j];
+            if (float.IsNaN(sum) || float.IsInfinity(sum)) throw new InvalidDataException("Invalid audio samples.");
+            grid.energy[i] = sum / stride;
+            if (i == 0) continue;
+            grid.onsets[i] = Mathf.Max(0, grid.energy[i] - grid.energy[i-1]);
+            if (grid.onsets[i] > .00001f) attacks++;
+        }
+        if (attacks < 4) throw new InvalidDataException("No usable rhythm detected. Try a different recording.");
+        grid.bpm = track.bpmOverride >= 60 && track.bpmOverride <= 240 ? track.bpmOverride :
+            AudioAnalyzer.DetectBPM(grid.onsets, grid.chunk, 100, 200);
+        grid.offset = AudioAnalyzer.DetectBeatOffset(grid.onsets, grid.chunk, grid.bpm);
     }
 
     internal static void Release(SongCatalog.Track track)

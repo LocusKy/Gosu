@@ -27,7 +27,9 @@ public sealed partial class SongBrowser
 
     void Launch()
     {
-        if (!dialog && library.tracks[current].clip) startSong(current);
+        if (dialog || preparingMap || mapEditor || !library.tracks[current].clip) return;
+        SongCatalog.SelectedMap = activeMap;
+        startSong(current);
     }
 
     void Audition(int index)
@@ -104,12 +106,17 @@ public sealed partial class SongBrowser
     TMP_InputField Field(string label, string value, float y)
     {
         Text(dialog, label, -326, y, 128, 27, Muted, true);
-        var rect = Box(dialog, label, 66, y, 630, 68);
+        return InputBox(dialog, label, value, 66, y, 630, 68);
+    }
+
+    internal TMP_InputField InputBox(Transform parent, string label, string value, float x, float y, float width, float height)
+    {
+        var rect = Box(parent, label, x, y, width, height);
         var bg = rect.gameObject.AddComponent<Image>();
         bg.color = new Color32(55, 37, 81, 255);
-        var area = Box(rect, "Viewport", 0, 0, 592, 56);
+        var area = Box(rect, "Viewport", 0, 0, width - 38, height - 8);
         area.gameObject.AddComponent<RectMask2D>();
-        var caption = Text(area, "", 0, 0, 592, 27, Color.white, true);
+        var caption = Text(area, "", 0, 0, width - 38, 27, Color.white, true);
         caption.enableAutoSizing = false;
         caption.richText = false;
         caption.overflowMode = TextOverflowModes.Overflow;
