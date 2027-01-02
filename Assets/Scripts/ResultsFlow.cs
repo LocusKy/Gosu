@@ -118,19 +118,15 @@ internal static class ResultsFlow
         rect.anchorMin = Vector2.zero;
         rect.anchorMax = Vector2.one;
         rect.sizeDelta = Vector2.zero;
-        if (failed) backdrop.AddComponent<Image>().color = GosuPalette.Night;
-        else
+        backdrop.AddComponent<MenuBackdrop>().Style = failed ? MenuBackdrop.Sky.Failure : MenuBackdrop.Sky.Menu;
+        if (!failed && index >= 0 && catalog.tracks[index].artwork)
         {
-            backdrop.AddComponent<MenuBackdrop>();
-            if (index >= 0 && catalog.tracks[index].artwork)
-            {
-                var art = new GameObject("Results cover", typeof(RectTransform), typeof(CanvasRenderer));
-                art.layer = root.layer;
-                art.transform.SetParent(root.transform, false);
-                var cover = art.AddComponent<SongArtwork>();
-                cover.AsBackdrop();
-                cover.Show(catalog.tracks[index]);
-            }
+            var art = new GameObject("Results cover", typeof(RectTransform), typeof(CanvasRenderer));
+            art.layer = root.layer;
+            art.transform.SetParent(root.transform, false);
+            var cover = art.AddComponent<SongArtwork>();
+            cover.AsBackdrop();
+            cover.Show(catalog.tracks[index]);
         }
 
         var controls = root.AddComponent<CanvasGroup>();

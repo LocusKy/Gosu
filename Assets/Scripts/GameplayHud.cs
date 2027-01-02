@@ -112,7 +112,7 @@ public sealed class GameplayHud : MonoBehaviour
     {
         camera.clearFlags = CameraClearFlags.SolidColor;
         camera.backgroundColor = GosuPalette.Night;
-        // Use the menu's orbit field behind the note plane, dimmed for contrast.
+        // Keep the sky behind the note plane, dimmed for contrast.
         var obj = new GameObject("Playfield", typeof(RectTransform), typeof(Canvas));
         var canvas = obj.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceCamera;
@@ -126,7 +126,7 @@ public sealed class GameplayHud : MonoBehaviour
         var field = Box(obj.transform, "Orbit field", Vector2.zero, 0, 0, 0, 0);
         field.anchorMax = Vector2.one;
         field.gameObject.AddComponent<CanvasGroup>().alpha = .56f;
-        field.gameObject.AddComponent<MenuBackdrop>();
+        field.gameObject.AddComponent<MenuBackdrop>().Style = MenuBackdrop.Sky.Gameplay;
     }
 
     static string TimeLabel(int s) => $"{s / 60}:{s % 60:00}";

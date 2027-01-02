@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>Decorative, menu-only geometry. All motion runs on unscaled UI time.</summary>
+/// <summary>Shared sky behind menus, gameplay and results.</summary>
 [RequireComponent(typeof(RectTransform), typeof(CanvasRenderer))]
 public sealed class MenuBackdrop : MaskableGraphic
 {
@@ -9,6 +9,8 @@ public sealed class MenuBackdrop : MaskableGraphic
     private static readonly Color Orchid = new Color32(181, 81, 209, 255);
     private static readonly Color Violet = new Color32(126, 91, 250, 255);
     private const float Tau = Mathf.PI * 2f;
+    internal enum Sky { Menu, Failure, Gameplay }
+    internal Sky Style { get; set; }
 
     protected override void Awake()
     {
@@ -31,8 +33,10 @@ public sealed class MenuBackdrop : MaskableGraphic
         float unit = Mathf.Min(r.width / 1400f, r.height / 1080f);
         if (unit <= 0f) return;
 
+        bool playing = Style == Sky.Gameplay;
+        bool failed = Style == Sky.Failure;
         Color bottom = GosuPalette.Night;
-        Color top = new Color32(38, 23, 58, 255);
+        Color top = Style == Sky.Menu ? new Color32(38, 23, 58, 255) : new Color32(14, 17, 49, 255);
         mesh.AddVert(new Vector2(r.xMin, r.yMin), bottom, Vector2.zero);
         mesh.AddVert(new Vector2(r.xMin, r.yMax), top, Vector2.zero);
         mesh.AddVert(new Vector2(r.xMax, r.yMax), top, Vector2.zero);
@@ -41,18 +45,31 @@ public sealed class MenuBackdrop : MaskableGraphic
         mesh.AddTriangle(0, 2, 3);
 
         float time = GosuSettings.Current.reduced ? 0 : Time.unscaledTime;
+        if (failed) time *= .55f;
+        if (playing) time *= .28f;
         Vector2 left = r.min + new Vector2(102, 235) * unit;
         Vector2 right = r.max - new Vector2(118, 212) * unit;
         Glow(mesh, left, 775 * unit, Violet, .21f);
         Glow(mesh, right, 815 * unit, Orchid, .18f);
-        Glow(mesh, r.center, 530 * unit, Orchid, .055f);
-        Target(mesh, left, 288 * unit, unit, time, Violet);
-        Target(mesh, right, 245 * unit, unit, time + 2.4f, Orchid);
+        if (playing)
+        {
+            // Only partial, stationary orbits so they never read as approach rings.
+            CornerArcs(mesh, r.min + new Vector2(-85, 140) * unit, unit);
+            CornerArcs(mesh, r.max - new Vector2(-85, 140) * unit, unit);
+        }
+        else
+        {
+            Glow(mesh, r.center, 530 * unit, Orchid, .055f);
+            Target(mesh, left, 288 * unit, unit, time, Violet);
+            Target(mesh, right, 245 * unit, unit, time + 2.4f, Orchid);
+        }
 
         // Deterministic placements keep menu decoration independent of gameplay RNG.
-        for (int i = 1; i <= 36; i++)
+        // The translucent clock darkens the sky, so give its margins more starlight.
+        int stars = playing ? 94 : failed ? 116 : 36;
+        for (int i = 1; i <= stars; i++)
         {
-            float inset = Mathf.Repeat(i * .618034f, 1f) * .32f;
+            float inset = Mathf.Repeat(i * .618034f, 1f) * (playing ? .29f : .32f);
             float x = i % 2 == 0 ? inset : 1f - inset;
             float y = Mathf.Repeat(i * .367f, 1f);
             float phase = time * .65f + i * 2.7f;
@@ -60,9 +77,47 @@ public sealed class MenuBackdrop : MaskableGraphic
             point.y += Mathf.Sin(phase * .5f) * 9 * unit;
             float opacity = .34f + .18f * Mathf.Cos(phase);
             float size = (i % 5 == 0 ? 5 : 2) * unit;
+            if (playing)
+            {
+                float fade = 1 - Mathf.SmoothStep(0, 1, inset / .29f);
+                opacity = (.53f + .09f * Mathf.Cos(phase)) * fade;
+                size = (i % 5 == 0 ? 4.5f : 2.8f) * unit;
+                if (i % 7 == 0)
+                    Glint(mesh, point, unit * 11, Lilac, opacity);
+            }
+            else if (failed)
+            {
+                opacity += .38f;
+                size *= 1.35f;
+                if (i % 9 == 0)
+                    Glint(mesh, point, unit * (9 + 7 * opacity), i % 2 == 0 ? (Color)GosuPalette.Gold : Lilac, opacity);
+            }
             Glow(mesh, point, size * 3, Lilac, opacity * .24f, 8);
             Glow(mesh, point, size, i % 3 == 0 ? (Color)GosuPalette.Gold : Lilac, opacity, 8);
         }
+    }
+
+    static void CornerArcs(VertexHelper mesh, Vector2 center, float unit)
+    {
+        Ring(mesh, center, 322 * unit, unit, .17f);
+        Ring(mesh, center, 304 * unit, unit, .08f);
+        Ring(mesh, center, 195 * unit, unit, .065f);
+    }
+
+    static void Glint(VertexHelper mesh, Vector2 center, float radius, Color tint, float opacity)
+    {
+        int start = mesh.currentVertCount;
+        tint.a = opacity;
+        mesh.AddVert(center, tint, Vector2.zero);
+        tint.a = 0;
+        for (int i = 0; i < 8; i++)
+        {
+            float angle = i * Tau / 8;
+            float length = i % 2 == 0 ? radius : radius * .18f;
+            mesh.AddVert(center + new Vector2(.75f * Mathf.Cos(angle), Mathf.Sin(angle)) * length, tint, Vector2.zero);
+        }
+        for (int i = 0; i < 8; i++)
+            mesh.AddTriangle(start, start + 1 + (i + 1) % 8, start + 1 + i);
     }
 
     private static void Target(VertexHelper mesh, Vector2 center, float radius,
